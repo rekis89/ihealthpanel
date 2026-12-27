@@ -1,0 +1,22 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Pruebas de iHealthPanel</title><body><pre id="o"></pre>
+<script src="js/plan.js"></script><script src="js/recetas.js"></script><script src="js/ejercicios.js"></script><script>
+const o=[];let mal=0;const ok=(n,c,x)=>{if(!c)mal++;o.push((c?'ok    ':'FALLA ')+n+(x!==undefined?'  '+x:''));};
+const b={nacimiento:new Date().getFullYear()-40,sexo:'h',altura:178,actividad:'sed',meta:80,fechaMeta:'2027-12-01',salud:{}},d='2027-01-01';
+ok('Mifflin 95 kg',Plan.basal(b,95)===950+1112.5-200+5);
+let r=Plan.calcular(b,95,d);ok('fecha holgada: llega sin pasarse',r.llega&&r.fechaReal<=b.fechaMeta&&Plan.dias(r.fechaReal,b.fechaMeta)<=1,r.fechaReal+' '+Math.round(r.kcal));
+r=Plan.calcular({...b,fechaMeta:'2027-02-01'},95,d);ok('fecha imposible: no llega y propone otra',!r.llega&&r.fechaReal>'2027-02-01',r.fechaReal);
+let peor=true;for(const s of 'hmn')for(const h of [150,165,180,200])for(const k of [50,60,80,110,160])for(const a of ['sed','alt'])for(const e of [20,45,75]){const p={...b,sexo:s,altura:h,actividad:a,nacimiento:new Date().getFullYear()-e,meta:40,fechaMeta:'2027-01-10'},q=Plan.calcular(p,k,d),g=Plan.gasto(p,k);if(q.kcal<Math.min(g,Plan.SUELO[s])-1||g-q.kcal>Math.min(750,.25*g,.0075*k*1100)+1||(q.curva&&q.curva.at(-1)<Plan.pesoMin(p)-.01))peor=false;}
+ok('límites de seguridad en 360 perfiles',peor);
+for(const [n,p,k] of [['menor',{...b,nacimiento:new Date().getFullYear()-16},95],['embarazo',{...b,salud:{embarazo:1}},95],['tca',{...b,salud:{tca:1}},95],['bajo',b,55]]){const q=Plan.calcular(p,k,d);ok('sin déficit: '+n,q.motivo===n&&q.kcal===q.gasto);}
+const f=[0,3,7,10,14,17,21].map(i=>({f:Plan.sumar(d,i),kg:95-i*.1}));ok('ritmo real -0,7',Math.abs(Plan.ritmoReal(f,'2027-01-22')+.7)<.001);
+ok('lunes',Plan.lunes('2026-12-27')==='2026-12-21');
+let vac=[],min=99;for(const di of ['todo','pesc','vege','vega'])for(const al of [[],...Comida.ALERGENOS.map(a=>[a]),['gluten','lácteos'],['gluten','huevo'],['gluten','soja']])for(const [t] of Comida.TIPOS){const n=Comida.aptas({dieta:di,alergias:al},t).length;min=Math.min(min,n);if(n<2)vac.push(di+'/'+al+'/'+t+'='+n);}
+ok('al menos 2 recetas por comida con cada filtro',!vac.length,'mín '+min+' '+vac.join(', '));
+let peorD=0;for(const kc of [1200,1500,2000,2600])for(let w=0;w<8;w++)for(const x of Comida.semana({dieta:'todo'},kc,Plan.sumar('2027-01-04',w*7),{}))peorD=Math.max(peorD,Math.abs(x.reduce((a,c)=>a+c.kcal,0)/kc-1));
+ok('menús a ±5 % de las calorías',peorD<.05,(peorD*100).toFixed(1)+' %');
+const Z=Object.keys(Entreno.ZONAS);let malo=0,corto=[];for(let m=0;m<256;m++)for(const niv of [1,2,3])for(const v of [1,2]){const dol=Object.fromEntries(Z.filter((_,i)=>m>>i&1).map(z=>[z,v])),p={dolores:dol,equipo:['silla','mancuernas','gomas','comba'],nivel:niv,minutos:25},s=Entreno.sesion(p,32,'x'+m);
+for(const q of s.pasos)if(q.e){if(q.e.impacto)malo++;for(const z in dol)if((q.e.carga[z]||0)>=(v===2?1:2))malo++;}if(s.principal.length<3)corto.push(m+'/'+v+'='+s.principal.length);}
+ok('1536 combinaciones de dolores: ningún ejercicio prohibido',!malo,malo);ok('siempre quedan 3 ejercicios o más',!corto.length,corto.slice(0,4).join());
+for(const mi of [15,25,35,45]){const s=Entreno.sesion({equipo:[],nivel:2,minutos:mi},27,'k');ok('duración '+mi,Math.abs(s.min-mi)<=4,s.min+' min');}
+document.title=mal?mal+' fallos':'Todo bien';document.getElementById('o').textContent=o.join('\n')+'\n\n'+document.title;
+</script></body></html>

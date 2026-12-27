@@ -113,6 +113,7 @@
 
   const aptas = (p, tipo) => R.filter((r) => r.tipo === tipo
     && [...r.origen].every((o) => DIETA[p.dieta || 'todo'].includes(o))
+    && !((p.salud || {}).colesterol && ['feta', 'cocoleche', 'chocolate'].some((k) => r.ing[k]))
     && ![...r.alerg].some((a) => (p.alergias || []).includes(a)));
 
   function semilla(txt) { let h = 2166136261; for (const c of txt) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }

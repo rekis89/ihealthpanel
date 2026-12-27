@@ -77,6 +77,8 @@
     return null;
   }
   const ORDEN = ['pierna', 'empuje', 'cadera', 'tiron', 'cardio', 'core', 'pierna', 'cardio'];
+  // Con colesterol, más trabajo aeróbico sin dejar la fuerza
+  const AEROBICO = ['cardio', 'pierna', 'empuje', 'cardio', 'cadera', 'tiron', 'cardio', 'core'];
   const NUM = { 15: 5, 25: 6, 35: 7, 45: 8 };
   const TIEMPOS = { 1: [30, 30], 2: [40, 20], 3: [45, 15] };
 
@@ -89,7 +91,7 @@
       pilas[k] = de(k).sort((a, b) => (b.equipo ? 1 : 0) + b.nivel - (a.equipo ? 1 : 0) - a.nivel);
     });
     const saca = (k) => { const e = pilas[k].find((x) => !usados.has(x.id)); if (e) { usados.add(e.id); principal.push(e); } return !!e; };
-    for (const k of ORDEN.slice(0, n)) saca(k);
+    for (const k of ((p.salud || {}).colesterol ? AEROBICO : ORDEN).slice(0, n)) saca(k);
     // Si faltan huecos por dolores, se rellenan con lo que sí se puede hacer
     let sigue = true;
     while (principal.length < n && sigue) { sigue = false; for (const k of ['core', 'cadera', 'tiron', 'cardio', 'empuje', 'pierna']) if (principal.length < n && saca(k)) sigue = true; }

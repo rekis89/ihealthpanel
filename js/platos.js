@@ -70,7 +70,11 @@ nuggets|Nuggets|220|14|12|Congelados|c|gluten
 croquetas|Croquetas|180|6|8|Congelados|a|gluten,lácteos
 bebalm|Bebida de almendra 0 %|16|0.53|1.47|Refrigerados|v|frutos
 bebvain|Bebida de soja vainilla 0 %|32|3|1.5|Refrigerados|v|soja
-whey|Proteína en polvo|385|77|6|Despensa|a|lácteos`;
+whey|Proteína en polvo|385|77|6|Despensa|a|lácteos
+lechedes|Leche desnatada|34|3.4|0.1|Refrigerados|a|lácteos
+yogdes|Yogur natural desnatado|42|4.5|0.1|Refrigerados|a|lácteos
+kefdes|Kéfir desnatado|38|3.8|0.2|Refrigerados|a|lácteos
+qfres0|Queso fresco 0 %|65|11|0.3|Refrigerados|a|lácteos`;
   MAS.split('\n').forEach((l) => {
     const [k, n, kc, p, g, pas, o, al] = l.split('|'); I[k] = [n, +kc, +p, pas, o, al ? al.split(',') : []]; GRASA[k] = +g;
   });
@@ -83,7 +87,7 @@ whey|Proteína en polvo|385|77|6|Despensa|a|lácteos`;
     H: 'avena 20 panint 30 pan 30 panmolde 30 biscotes 20 cereales 20 panrall 20 harina 20 tortmaiz 35 tortrigo 25 arroz 20 arrozb 20 quinoa 20 pasta 20 pastab 20 fideos 20 masapizza 30 masaemp 30 lentejas 87.5 garbanzos 87.5 alubias 87.5 guisantes 100 patata 100 boniato 90 barbacoa 45 nuggets 100 croquetas 75',
     P: 'pollo 150 pavo 150 ternera 150 conejo 150 contramuslo 150 alitas 150 polloent 150 picada 150 cerdo 150 costillas 150 kebab 150 pavofi 150 jamon 110 jamonco 150 merluza 200 bacalao 200 gallo 200 dorada 200 lubina 200 salmon 150 salmonah 150 atun 150 bonito 150 gambas 150 calamar 200 pulpo 150 mejillones 200 huevo 110 tofu 150',
     G: 'aceite 10 aguacate 60 nueces 10 almendras 7 semillas 15 aceitunas 60 mantequilla 12 mayonesa 12 chistorra 22 chorizo 25 bacon 35 morcilla 33 nata 50 humus 55 cocoleche 130',
-    L: 'leche 200 yogurn 250 yogur 200 kefir 200 batido 250 qfresco 125 mozzarella 60 queso 35 feta 50 bebsoja 200 yogsoja 250',
+    L: 'lechedes 200 yogdes 250 kefdes 200 qfres0 125 leche 200 yogurn 250 yogur 200 kefir 200 batido 250 qfresco 125 mozzarella 60 queso 35 feta 50 bebsoja 200 yogsoja 250',
     F: 'arandanos 150 fresas 200 frutos 150 mango 150 manzana 170 melon 200 naranja 180 platano 110',
   };
   for (const [g, t] of Object.entries(TABLA)) { const a = t.split(' '); for (let i = 0; i < a.length; i += 2) RAC[a[i]] = [g, +a[i + 1]]; }
@@ -184,10 +188,30 @@ mbatun|Biscotes con atún|m|.|biscotes 40 atun 56`.split('\n').map((l) => { cons
   }
   const lim = (x, a, b) => Math.min(b, Math.max(a, x));
   const redondea = (k, g) => { const u = I[k][6]; return u ? Math.max(0.5, Math.round(g / u[0] * 2) / 2) * u[0] : g < 15 ? Math.max(1, Math.round(g)) : Math.round(g / 5) * 5; };
+  /* ---------- colesterol: menos grasa saturada, más legumbre, avena y pescado azul ---------- */
+  const conCol = (p) => !!(p && p.salud && p.salud.colesterol);
+  // Gramos de grasa saturada por 100 g. Lo que no está se estima en un 20 % de su grasa
+  const SAT = {}; 'aceite 14 aguacate 2.1 nueces 6 almendras 4 semillas 8.5 huevo 3.1 leche 1 yogurn 2.1 yogur 1.3 kefir 2.1 qfresco 8 mozzarella 13 queso 18 feta 14 nata 11.5 mantequilla 51 mayonesa 9 ternera 1.6 conejo 2 contramuslo 2.5 alitas 4 polloent 2.8 picada 6 cerdo 2.1 costillas 8 kebab 5 jamon 4.5 jamonco 1.2 chistorra 17 chorizo 14 bacon 10 morcilla 11 masaemp 9 chocolate 28 cocoleche 6 tortrigo 2.5 whey 3'.split(' ').forEach((x, i, a) => { if (i % 2) SAT[a[i - 1]] = +x; });
+  const saturada = (ing) => Object.entries(ing).reduce((a, [k, g]) => a + (SAT[k] === undefined ? GRASA[k] * 0.2 : SAT[k]) * g / 100, 0);
+  const CAMBIO = { leche: 'lechedes', yogurn: 'yogdes', kefir: 'kefdes', qfresco: 'qfres0', nata: 'lechedes', mantequilla: 'aceite' }, EMBUTIDO = ['chorizo', 'chistorra', 'bacon', 'morcilla'];
+  /** Cambia los lácteos por desnatados y quita el embutido que va de acompañamiento. notas = qué ha cambiado. */
+  function adaptar(ing, p) {
+    if (!conCol(p)) return { ing, notas: [] };
+    const o = {}, notas = [];
+    for (const [k, g] of Object.entries(ing)) {
+      if (EMBUTIDO.includes(k) && g <= 25 && Object.keys(ing).length > 1) { notas.push('sin ' + I[k][0].toLowerCase()); continue; }
+      const c = CAMBIO[k]; if (c) notas.push(I[c][0].toLowerCase() + ' en vez de ' + I[k][0].toLowerCase()); o[c || k] = (o[c || k] || 0) + g;
+    }
+    return { ing: o, notas };
+  }
+  /** Platos que pueden salir solos en el menú de alguien con colesterol. Los demás se pueden elegir a mano. */
+  const bueno = (x, p) => x.b !== 'x' && saturada(adaptar(x.ing, p).ing) <= 5.6;
+  const azul = (x) => ['salmon', 'salmonah', 'bonito'].some((k) => x.ing[k] >= 50);
+
   /** Tu plato: las cantidades de la receta llevadas a las raciones de la comida, y lo que hay que añadir para completarla. */
   function ajustar(ing, tipo, capricho, fruta, p) {
     // Primer complemento que la persona pueda comer; si no hay ninguno, no se añade nada
-    const pon = (ops, n) => { const x = ops.find(([k]) => !p || apto(p, { [k]: 1 })); if (x) suma(con, x[0], x[1] * (n || 1)); };
+    const pon = (ops, n) => { if (conCol(p)) ops = [...ops.filter(([k]) => k !== 'huevo'), ...ops.filter(([k]) => k === 'huevo')]; const x = ops.find(([k]) => !p || apto(p, { [k]: 1 })); if (x) suma(con, x[0], x[1] * (n || 1)); };
     const meta = Object.assign({ H: 0, P: 0, G: 0, L: 0, F: 0, V: 0 }, DIETA[tipo]), o = Object.assign({}, ing), escala = (g, f) => { for (const k in o) if (RAC[k] && RAC[k][0] === g) o[k] *= f; };
     for (const g of ['H', 'P', 'L', 'F']) { const r = raciones(o)[g]; if (meta[g] && (g === 'P' || g === 'H' ? r > 0.45 && (g === 'P' || r >= 0.6 * meta.H) : r > meta[g])) escala(g, lim(meta[g] / r, 0.4, 2.5)); }
     const total = raciones(o).G; let pura = 0; for (const k in o) if (RAC[k] && RAC[k][0] === 'G') pura += o[k] / RAC[k][1];
@@ -229,20 +253,29 @@ mbatun|Biscotes con atún|m|.|biscotes 40 atun 56`.split('\n').map((l) => { cons
   }
   /** Saltarse una comida. Solo entra en el menú si la persona la elige. */
   const NADA = { id: '-', n: 'Nada', b: '.', t: 'admcsn', ing: {} };
-  function montar(tipo, nombre, x, fruta, p, sinCafe) { if (x === NADA) return plato(tipo, nombre, x.id, x.n, {}, {}, { rac: raciones({}), sobra: {} }); const a = ajustar(x.ing, tipo, x.b === 'x', fruta, p); if (sinCafe) { delete a.con.bebalm; delete a.con.bebvain; } return plato(tipo, nombre, x.id, x.n, a.ing, a.con, { rac: a.rac, sobra: a.sobra, conCafe: !!a.con.bebalm, porConfirmar: !x.ok && x.b !== '.' }); }
+  function montar(tipo, nombre, x, fruta, p, sinCafe) { if (x === NADA) return plato(tipo, nombre, x.id, x.n, {}, {}, { rac: raciones({}), sobra: {} }); const ad = adaptar(x.ing, p), a = ajustar(ad.ing, tipo, x.b === 'x', fruta, p); a.con = adaptar(a.con, p).ing; if (sinCafe) { delete a.con.bebalm; delete a.con.bebvain; } return plato(tipo, nombre, x.id, x.n, a.ing, a.con, { rac: a.rac, sobra: a.sobra, conCafe: !!a.con.bebalm, notas: ad.notas, ojo: conCol(p) && !bueno(x, p), sat: saturada(a.ing) + saturada(a.con), porConfirmar: !x.ok && x.b !== '.' }); }
 
   /** Menú de 7 días. No repite plato en comidas y cenas, alterna tipos y deja los caprichos para la noche del viernes y del sábado. */
   function semana(p, lunes, cambios, lista) {
     cambios = cambios || {}; const frutas = Comida.barajar(FRUTAS, lunes), col = {}, ant = {}, usados = new Set(Object.values(cambios));
     // En desayunos y tentempiés van primero los que ha añadido la persona
     for (const [t] of TOMAS) col[t] = Comida.barajar(para(p, lista, t), lunes + t).sort((a, b) => (t === 'comida' || t === 'cena' ? 0 : (a.b === '.' ? 1 : 0) - (b.b === '.' ? 1 : 0)));
+    let huevos = 0;
+    // Con colesterol: legumbre tres comidas, pescado azul dos cenas, avena un día sí y otro no, y como mucho tres platos con huevo
+    const sano = (tipo, d, todos, otro) => {
+      const c = todos.filter((x) => bueno(x, p)); if (!c.length) return null;
+      if (tipo === 'desayuno') { const av = c.filter((x) => x.ing.avena >= 30), r = c.filter((x) => !av.includes(x)), l = (d % 2 && av.length) || !r.length ? av : r; return l[(d >> 1) % l.length]; }
+      const libre = c.filter((x) => !usados.has(x.id) && !(x.ing.huevo >= 50 && huevos >= 3)), quiero = tipo === 'comida' && d % 2 === 0 && d < 6 ? (x) => x.b === 'legumbre' : tipo === 'cena' && (d === 1 || d === 5) ? azul : null;
+      const x = (quiero && libre.find(quiero)) || libre.find((y) => !azul(y) && y.b !== 'legumbre' && y.b !== otro && y.b !== ant[tipo]) || libre.find((y) => !azul(y) && y.b !== 'legumbre') || libre[0]; if (x && x.ing.huevo >= 50) huevos++; return x;
+    };
     const elegir = (tipo, d, otro) => {
       if (cambios[`${d}-${tipo}`] === NADA.id) return NADA;
       const fijo = lista.find((x) => x.id === cambios[`${d}-${tipo}`] && !x.no && Object.keys(x.ing).length); if (fijo) return fijo;
       const c = col[tipo]; if (tipo === 'media' || tipo === 'alba') return c.find((x) => x.id === 'cafe') || c[d % c.length]; 
       // El batido, los días de entreno (p.diasBatido) o cuando se pide; los demás, lo que haya añadido la persona o fruta
       if (tipo === 'snack') { const b = c.find((x) => x.id === 'batidop'), r = c.filter((x) => x !== b), m = r.filter((x) => x.b !== '.'); return (b && cambios[`${d}-snack`] !== 'fruta' && (!p.diasBatido || p.diasBatido.includes(d)) && b) || m[d % m.length] || r.find((x) => x.id === 'f' + frutas[(d + 3) % 7]) || r[d % r.length] || b; }
-       if (tipo !== 'comida' && tipo !== 'cena') return c[d % c.length];
+       if (conCol(p)) { const r = sano(tipo, d, c, otro); if (r) return r; }
+      if (tipo !== 'comida' && tipo !== 'cena') return c[d % c.length];
       const fiesta = tipo === 'cena' && (d === 4 || d === 5), libre = (x) => !usados.has(x.id), dis = (x) => (x.b === 'x') === fiesta;
       return c.find((x) => libre(x) && dis(x) && x.b !== otro && x.b !== ant[tipo]) || c.find((x) => libre(x) && dis(x)) || c.find((x) => libre(x) && x.b !== 'x') || c[d % c.length];
     };
@@ -285,5 +318,5 @@ mbatun|Biscotes con atún|m|.|biscotes 40 atun 56`.split('\n').map((l) => { cons
   /** No se usa si no conviene un déficit o la proteína la fija un médico. */
   const activa = (p, motivo) => p.raciones !== false && !motivo && !(p.salud || {}).rinon && !(p.salud || {}).tca && Math.min(...['comida', 'cena'].map((t) => para(p, BASE, t).length)) >= 5;
 
-  root.Casa = { fijar, NADA, LEGUMBRE, esLegumbre, BASE, RAC, DIETA, LETRA, TOMAS, GRUPOS, DIA, MEDIA, sumaToma, nutri, raciones, ajustar, platos, para, montar, semana, activa };
+  root.Casa = { conCol, saturada, bueno, azul, fijar, NADA, LEGUMBRE, esLegumbre, BASE, RAC, DIETA, LETRA, TOMAS, GRUPOS, DIA, MEDIA, sumaToma, nutri, raciones, ajustar, platos, para, montar, semana, activa };
 })(window);

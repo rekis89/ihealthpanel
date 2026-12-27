@@ -54,7 +54,8 @@
   const casaLista = () => Casa.platos(Datos.lista('casa'));
   /** Los dos menús con la misma forma: { tipo, nombre, id, n, ing, con, kcal, prot, hid, grasa } */
   const semanaMenu = (c, l) => { const cam = Datos.get('menu/' + l) || {}; return c.rac ? Casa.semana(c.p, l, cam, casaLista()) : Comida.semana(c.p, c.plan.kcal, l, cam).map((d) => d.map((x) => { const r = x.receta, f = x.factor; return r ? { tipo: x.tipo, nombre: x.nombre, id: r.id, n: r.nombre, min: r.min, pasos: r.pasos, ing: Object.fromEntries(Object.entries(r.ing).map(([k, g]) => [k, g * f])), con: {}, solo: { k: x.kcal, p: x.prot, h: r.hid * f, f: r.grasa * f }, kcal: x.kcal, prot: x.prot } : { tipo: x.tipo, nombre: x.nombre }; })); };
-  const lasCosas = (ing) => Object.entries(ing).map(([k, g]) => `${Comida.I[k][0].toLowerCase()} ${Comida.cantidad(k, g).replace(/\.$/, '')}`).join(', ');
+  const seca = (k) => Comida.I[k][0].replace(/ cocid[ao]s$/, '');
+  const lasCosas = (ing) => Object.entries(ing).map(([k, g]) => Casa.esLegumbre(k) ? `${seca(k).toLowerCase()} ${Comida.cantidad(k, g / Casa.LEGUMBRE)} en crudo (${Comida.cantidad(k, g)} ya cocidas)` : `${Comida.I[k][0].toLowerCase()} ${Comida.cantidad(k, g).replace(/\.$/, '')}`).join(', ');
 
   /* ---------- formularios del perfil ---------- */
   const op = (v, l, s) => `<option value="${v}"${String(v) === String(s) ? ' selected' : ''}>${l}</option>`;
@@ -183,8 +184,8 @@
     if (!c.rac) return c.plan.motivo ? '' : `<section class="hoja"><h2>Dieta por raciones</h2><p>Menú con platos de casa y cantidades por raciones de hidratos, proteína, grasa, lácteos y fruta.</p><div><button data-a="modo-menu" data-v="si">Usar la dieta por raciones</button></div></section>`;
     return `<section class="hoja"><h2>Tu dieta por raciones</h2><p>Suma unas ${nf(c.dieta)} kcal al día, con ${nf(c.prot)} g de proteína.</p>${c.kcal > c.dieta ? `<p class="nota">Para tu peso y tu altura es poco: lo prudente son al menos ${nf(c.kcal)} kcal, y es lo que uso en el diario. Coméntalo con quien te preparó la dieta.</p>` : ''}
       <ul class="lista">${Casa.TOMAS.map(([t, n]) => `<li><b>${n}</b><div class="racs">${chipsRac(Casa.DIETA[t], true)}</div></li>`).join('')}</ul>
-      <h3>Cuánto es una ración</h3><div>${Object.entries(Casa.GRUPOS).filter(([g]) => g !== 'V').map(([g, [, n]]) => `<details><summary>${n}</summary><p>${Object.entries(Casa.RAC).filter(([, r]) => r[0] === g).map(([k, r]) => `${Comida.I[k][0]}: ${Comida.cantidad(k, r[1])}`).join('<br>')}</p></details>`).join('')}</div>
-      <p class="peq suave">Pesos en crudo, salvo la legumbre, que va cocida. La verdura es libre.</p><div><button data-a="modo-menu" data-v="no">Cambiar a recetas por calorías</button></div></section>`;
+      <h3>Cuánto es una ración</h3><div>${Object.entries(Casa.GRUPOS).filter(([g]) => g !== 'V').map(([g, [, n]]) => `<details><summary>${n}</summary><p>${Object.entries(Casa.RAC).filter(([, r]) => r[0] === g).map(([k, r]) => Casa.esLegumbre(k) ? `${seca(k)}: ${Comida.cantidad(k, r[1] / Casa.LEGUMBRE)} (${Comida.cantidad(k, r[1])} ya cocidas)` : `${Comida.I[k][0]}: ${Comida.cantidad(k, r[1])}`).join('<br>')}</p></details>`).join('')}</div>
+      <p class="peq suave">Pesos en crudo. La verdura es libre.</p><div><button data-a="modo-menu" data-v="no">Cambiar a recetas por calorías</button></div></section>`;
   }
   function logros(c) {
     const ctx = Object.assign({}, c, { entrenos: c.entrenos.length }), ok = Coach.LOGROS.filter((l) => l[2](ctx)), sig = Coach.LOGROS.find((l) => !l[2](ctx));
@@ -259,10 +260,10 @@
       <ul class="lista" id="platos">${listaPlatos()}</ul><div><button data-a="plato-nuevo">Añadir plato</button></div>${no.length ? `<details><summary>Los que no coméis (${no.length})</summary><ul class="lista">${no.map((x) => `<li class="fila sep junto"><span>${esc(x.n)}</span><button class="enlace" data-a="plato-si" data-v="${x.id}">Recuperar</button></li>`).join('')}</ul></details>` : ''}</section>`;
   };
   /** Unidad en la que se pregunta cada ingrediente: [gramos, nombre] */
-  const unidad = (k) => (k === 'aceite' ? [10, 'cucharadas'] : k === 'huevo' ? [55, 'huevos'] : k === 'atun' ? [56, 'latas'] : Comida.I[k][6] && !/^tort/.test(k) ? [Comida.I[k][6][0], 'unidades'] : [1, 'g']);
+  const unidad = (k) => (Casa.esLegumbre(k) ? [Casa.LEGUMBRE, 'g crudo'] : k === 'aceite' ? [10, 'cucharadas'] : k === 'huevo' ? [55, 'huevos'] : k === 'atun' ? [56, 'latas'] : Comida.I[k][6] && !/^tort/.test(k) ? [Comida.I[k][6][0], 'unidades'] : [1, 'g']);
   const cifra = (n) => Math.round(n * 100) / 100;
   function filasEd() {
-    return Object.entries(ed.ing).map(([k, g]) => { const [u, n] = unidad(k), l = Comida.I[k][0]; return `<li class="ingr">${ficha(Diario.emoji(l), 'chica')}<label for="g-${k}">${l}</label><input id="g-${k}" data-g="${k}" type="number" inputmode="decimal" step="any" min="0" max="9999" value="${cifra(g * ed.para / u)}"><span class="peq suave">${n}</span><button type="button" class="mas menos" data-a="quitar-ing" data-v="${k}" aria-label="Quitar ${l.toLowerCase()}"></button></li>`; }).join('') || '<li class="suave">Añade el primer ingrediente aquí abajo.</li>';
+    return Object.entries(ed.ing).map(([k, g]) => { const [u, n] = unidad(k), l = seca(k); return `<li class="ingr">${ficha(Diario.emoji(l), 'chica')}<label for="g-${k}">${l}</label><input id="g-${k}" data-g="${k}" type="number" inputmode="decimal" step="any" min="0" max="9999" value="${cifra(g * ed.para / u)}"><span class="peq suave">${n}</span><button type="button" class="mas menos" data-a="quitar-ing" data-v="${k}" aria-label="Quitar ${l.toLowerCase()}"></button></li>`; }).join('') || '<li class="suave">Añade el primer ingrediente aquí abajo.</li>';
   }
   function resumenEd() {
     const c = contexto(), hay = Object.keys(ed.ing).length, t = Casa.nutri(ed.ing); if (!hay) return '';
@@ -516,7 +517,7 @@
     'plato-no'() { const v = Datos.get('casa/' + ed.id) || {}; Datos.set('casa/' + ed.id, ed.mio ? null : Object.assign({}, v, { no: true })); if (ed.cola) siguiente(); else { dlg.close(); pintar(); avisar(ed.mio ? 'Plato borrado' : 'Quitado. Puedes recuperarlo al final de la lista.'); } },
     'plato-si'(b) { Datos.set('casa/' + b.dataset.v, Object.assign({}, Datos.get('casa/' + b.dataset.v), { no: false })); pintar(); },
     filtrar(b) { filtro.t = b.dataset.v; b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); $('#platos').innerHTML = listaPlatos(); },
-    'quitar-ing'(b) { delete ed.ing[b.dataset.v]; pintarEd(); }, 'poner-ing'(b) { const k = b.dataset.v, u = unidad(k)[0]; ed.ing[k] = u > 1 ? u : (Casa.RAC[k] ? Math.min(150, Casa.RAC[k][1]) : 50); $('#f-ing').value = ''; $('#ring').innerHTML = ''; pintarEd(); const i = $('#g-' + k); i.focus(); i.select(); },
+    'quitar-ing'(b) { delete ed.ing[b.dataset.v]; pintarEd(); }, 'poner-ing'(b) { const k = b.dataset.v, u = unidad(k)[0]; ed.ing[k] = u > 1 && !Casa.esLegumbre(k) ? u : (Casa.RAC[k] ? Math.min(150, Casa.RAC[k][1]) : 50); $('#f-ing').value = ''; $('#ring').innerHTML = ''; pintarEd(); const i = $('#g-' + k); i.focus(); i.select(); },
     'elegir-menu': (b) => elegirMenu(b.dataset.v), 'poner-menu'(b) { const l = 'menu/' + P.lunes(P.hoy()); Datos.set(l, Object.assign({}, Datos.get(l), { [b.dataset.v]: b.dataset.r })); dlg.close(); pintar(); avisar('Menú cambiado'); },
     borrar: D.borrar, importar, cerrar: () => dlg.close(),
     animo(b) { const k = 'animo/' + P.hoy(); Datos.set(k, { n: +b.dataset.v }); pintar(); },

@@ -74,8 +74,10 @@ croquetas|Croquetas|180|6|8|Congelados|a|gluten,lácteos`;
 
   /** Gramos de una ración de cada ingrediente en su grupo. Lo que no aparece es verdura libre o condimento. */
   const RAC = {};
+  // La legumbre se guarda cocida: 70 g en crudo son unos 175 g cocida
+  const LEGUMBRE = 2.5;
   const TABLA = {
-    H: 'avena 20 panint 30 pan 30 panmolde 30 biscotes 20 cereales 20 panrall 20 harina 20 tortmaiz 35 tortrigo 25 arroz 20 arrozb 20 quinoa 20 pasta 20 pastab 20 fideos 20 masapizza 30 masaemp 30 lentejas 70 garbanzos 70 alubias 70 guisantes 100 patata 100 boniato 90 barbacoa 45 nuggets 100 croquetas 75',
+    H: 'avena 20 panint 30 pan 30 panmolde 30 biscotes 20 cereales 20 panrall 20 harina 20 tortmaiz 35 tortrigo 25 arroz 20 arrozb 20 quinoa 20 pasta 20 pastab 20 fideos 20 masapizza 30 masaemp 30 lentejas 175 garbanzos 175 alubias 175 guisantes 100 patata 100 boniato 90 barbacoa 45 nuggets 100 croquetas 75',
     P: 'pollo 150 pavo 150 ternera 150 conejo 150 contramuslo 150 alitas 150 polloent 150 picada 150 cerdo 150 costillas 150 kebab 150 pavofi 150 jamon 110 jamonco 150 merluza 200 bacalao 200 gallo 200 dorada 200 lubina 200 salmon 150 salmonah 150 atun 150 bonito 150 gambas 150 calamar 200 pulpo 150 mejillones 200 huevo 110 tofu 150',
     G: 'aceite 10 aguacate 60 nueces 10 almendras 7 semillas 15 aceitunas 60 mantequilla 12 mayonesa 12 chistorra 22 chorizo 25 bacon 35 morcilla 33 nata 50 humus 55 cocoleche 130',
     L: 'leche 200 yogurn 250 yogur 200 kefir 200 batido 250 qfresco 125 mozzarella 60 queso 35 feta 50 bebsoja 200 yogsoja 250',
@@ -186,7 +188,7 @@ mbatun|Biscotes con atún|m|.|biscotes 40 atun 56`.split('\n').map((l) => { cons
     for (const k in o) o[k] = redondea(k, o[k]);
     const r = raciones(o), con = {}, falta = (g) => meta[g] - r[g];
     if (falta('H') >= 0.5) pon([['pan', 15], ['patata', 50]], Math.round(falta('H') * 2));
-    if (falta('P') >= 0.3 && !capricho) { const poca = [['atun', 56], ['pavofi', 50], ['huevo', 55], ['tofu', 60]]; pon(tipo === 'media' ? [poca[1], poca[0], poca[2], poca[3]] : falta('P') > 0.7 ? [['huevo', 110], ['pollo', 150], ['atun', 112], ['tofu', 150]] : poca); }
+    if (falta('P') >= 0.3 && !capricho) { const poca = [['atun', 56], ['pavofi', 50], ['huevo', 55], ['tofu', 60]]; pon(tipo === 'media' ? [poca[1], poca[0], poca[2], poca[3]] : falta('P') > 0.8 ? [['huevo', 110], ['pollo', 150], ['atun', 112], ['tofu', 150]] : poca); }
     if (falta('G') >= 0.4 && !capricho) suma(con, 'aceite', Math.round(falta('G') * 2) * 5);
     if (falta('L') >= 0.25) pon(falta('L') > 0.7 ? [['leche', 200], ['bebsoja', 200]] : [['yogurn', 125], ['yogsoja', 125]]);
     if (falta('F') >= 0.5) suma(con, fruta || 'manzana', RAC[fruta || 'manzana'][1]);
@@ -241,12 +243,12 @@ mbatun|Biscotes con atún|m|.|biscotes 40 atun 56`.split('\n').map((l) => { cons
   }
 
   /** Lo que suma la dieta en un día: media de cada grupo con las raciones de la tabla. */
-  const TIPO = { H: ['pan', 'arrozb', 'pastab', 'patata', 'avena', 'lentejas'], P: ['pollo', 'pavo', 'ternera', 'huevo', 'merluza', 'dorada', 'salmon'], G: ['aceite', 'aguacate', 'nueces'], L: ['leche', 'yogurn', 'kefir'], F: ['manzana', 'naranja', 'platano', 'fresas'], V: ['calabacin', 'tomate', 'judias', 'brocoli'] };
+  const TIPO = { H: ['pan', 'arrozb', 'pastab', 'patata', 'avena'], P: ['pollo', 'pavo', 'ternera', 'huevo', 'merluza', 'dorada', 'salmon'], G: ['aceite', 'aguacate', 'nueces'], L: ['leche', 'yogurn', 'kefir'], F: ['manzana', 'naranja', 'platano', 'fresas'], V: ['calabacin', 'tomate', 'judias', 'brocoli'] };
   const MEDIA = Object.fromEntries(Object.entries(TIPO).map(([g, ks]) => { const n = ks.map((k) => nutri({ [k]: g === 'V' ? 200 : RAC[k][1] })), m = (q) => n.reduce((a, x) => a + x[q], 0) / n.length; return [g, { k: m('k'), p: m('p'), h: m('h'), f: m('f') }]; }));
   const sumaToma = (t) => { const o = { k: 0, p: 0, h: 0, f: 0 }; for (const [g, n] of Object.entries(DIETA[t])) for (const q in o) o[q] += MEDIA[g][q] * n; return o; };
   const DIA = TOMAS.reduce((a, [t]) => { const s = sumaToma(t); for (const q in a) a[q] += s[q]; return a; }, { k: 0, p: 0, h: 0, f: 0 });
   /** La dieta tiene cantidades fijas: no se usa si no conviene un déficit o la proteína la fija un médico. */
   const activa = (p, motivo) => p.raciones !== false && !motivo && !(p.salud || {}).rinon && !(p.salud || {}).tca && Math.min(...['comida', 'cena'].map((t) => para(p, BASE, t).length)) >= 5;
 
-  root.Casa = { BASE, RAC, DIETA, LETRA, TOMAS, GRUPOS, DIA, MEDIA, sumaToma, nutri, raciones, ajustar, platos, para, montar, semana, activa };
+  root.Casa = { LEGUMBRE, esLegumbre: (k) => /^(lentejas|garbanzos|alubias)$/.test(k), BASE, RAC, DIETA, LETRA, TOMAS, GRUPOS, DIA, MEDIA, sumaToma, nutri, raciones, ajustar, platos, para, montar, semana, activa };
 })(window);

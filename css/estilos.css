@@ -107,7 +107,7 @@ svg.graf { width: 100%; height: auto; display: block; } .graf text { font: 12px 
 @media (max-width: 559px) { .ingr { grid-template-columns: 1fr 5rem 4.6rem auto; } .ingr .ficha { display: none; } }
 
 /* Ventanas: hoja inferior en móvil */
-dialog { border: 0; border-radius: 30px; padding: 1.5rem; width: min(33rem, calc(100vw - 2rem)); background: var(--hoja); color: var(--tinta); max-height: 90dvh; } dialog::backdrop { background: #06140f99; backdrop-filter: blur(3px); } dialog form, dialog .cuerpo { display: grid; gap: 1rem; }
+dialog { border: 0; border-radius: 30px; padding: 1.5rem; width: min(33rem, calc(100vw - 2rem)); background: var(--hoja); color: var(--tinta); max-height: 90dvh; } dialog:focus { outline: none; } dialog::backdrop { background: #06140f99; backdrop-filter: blur(3px); } dialog form, dialog .cuerpo { display: grid; gap: 1rem; }
 @keyframes sube { from { transform: translateY(40px); opacity: 0; } } dialog[open] { animation: sube .28s cubic-bezier(.2, .9, .3, 1); }
 dialog.registro { height: min(46rem, 90dvh); padding: 1.1rem 1.25rem; } .registro form { height: 100%; grid-template-rows: auto auto auto 1fr auto; gap: .8rem; } .registro #f-toma { width: auto; font-size: 1.3rem; font-weight: 700; letter-spacing: -.02em; border: 0; padding-left: 0; } .registro #f-buscar { background: var(--hueco); border-color: transparent; border-radius: 99px; } .registro #f-buscar:focus { border-color: var(--acento); }
 #res { min-height: 0; overflow: auto; grid-row: 4; } .registro .pie { grid-row: 5; border-top: 1px solid var(--raya); padding-top: .8rem; flex-wrap: nowrap; }

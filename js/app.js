@@ -340,7 +340,8 @@
   }
 
   /* ---------- diálogos ---------- */
-  const abrir = (html, clase) => { dlg.className = clase || ''; dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); };
+  // Se abre vacía y se enfoca la propia ventana: si no, el navegador enfoca el primer campo y en el móvil sale el teclado
+  const abrir = (html, clase) => { dlg.className = clase || ''; if (!dlg.open) { dlg.innerHTML = ''; dlg.showModal(); } dlg.innerHTML = html; dlg.focus({ preventScroll: true }); };
   const CERRAR = '<button type="button" data-a="cerrar">Cerrar</button>';
   const D = {
     nube: () => abrir(`<form data-f="nube"><h2>Conectar con GitHub</h2><ol style="margin:0;padding-left:1.2rem"><li>Crea un repositorio <b>privado</b>, por ejemplo <b>ihealthpanel-datos</b>. <a href="https://github.com/new" target="_blank" rel="noopener">Abrir GitHub</a></li><li>Crea una llave con acceso solo a ese repositorio y permiso <b>Contents: Read and write</b>. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Crear la llave</a></li></ol>
@@ -409,7 +410,7 @@
       <ul class="lista" id="res"></ul><div class="fila sep pie"><p id="cuenta" aria-live="polite"></p><button type="button" class="fuerte" data-a="cerrar">Hecho</button></div></form>`, 'registro');
     refrescar();
   }
-  D.anotar = (c) => { apunte = { c: c || tomaAhora(), tab: 'rec' }; listar(); $('#f-buscar').focus(); };
+  D.anotar = (c) => { apunte = { c: c || tomaAhora(), tab: 'rec' }; listar(); };
   const volver = () => { if (apunte.lista) listar(apunte.txt); else dlg.close(); };
   const ATRAS = () => `<button type="button" data-a="volver">${apunte.lista ? 'Volver' : 'Cerrar'}</button>`;
   /** Ficha con la cantidad. ms = formas de medir; vacío = apunte a mano. */
@@ -431,7 +432,6 @@
     const num = contexto().numeros, dato = (k, l, at) => campo(k, l, '', `type="number" inputmode="decimal" step="any" min="0" ${at}`);
     abrir(`<form data-f="propio"><div>${ATRAS()}</div><h2>Crear alimento</h2>${campo('n', 'Nombre', n, 'maxlength="60" required')}${num ? `<p class="suave">Copia los datos de la etiqueta. Se guarda para otras veces.</p><div class="rejilla">${selec('por', 'Los datos son por', 'g', [['g', '100 gramos'], ['r', 'Una ración entera']])}${dato('g', 'Gramos de tu ración', 'max="3000" value="100"')}</div>
       <div class="rejilla cuatro">${dato('k', 'Calorías (kcal)', 'max="5000" required')}${dato('h', 'Hidratos (g)', 'max="1000"')}${dato('p', 'Proteína (g)', 'max="1000"')}${dato('f', 'Grasas (g)', 'max="1000"')}</div>` : ''}<p class="error" role="alert"></p><div><button class="fuerte">Guardar</button></div></form>`);
-    $('#f-n').focus();
   }
   function verPlato(x) {
     const num = contexto().numeros; apunte.txt = $('#f-buscar').value; apunte.plato = x;
@@ -537,18 +537,18 @@
     'editar-apunte'(b) { const v = Datos.get(`diario/${diaApunte()}/${b.dataset.v}`); if (!v) return; const e = Diario.completar(v), x = alimento(e.n), ms = x && (x.g || x.ms) ? Diario.medidas(x) : null, i = ms ? ms.findIndex((m) => m.u === e.u) : -1; apunte = { c: e.c }; if (i >= 0) { ms[i].q = e.q; cantidad(e.n, ms, i, b.dataset.v); } else cantidad(e.n, [e], 0, b.dataset.v); },
     'borrar-apunte'() { Datos.set(`diario/${diaApunte()}/${apunte.id}`, null); dlg.close(); pintar(); avisar('Apunte borrado'); },
     'borrar-propio'(b) { Datos.set('propio/' + b.dataset.v, null); volver(); avisar('Quitado. Lo que ya apuntaste sigue en el diario.'); },
-    'guardar-plato'(b) { apunte = { c: b.dataset.v }; abrir(`<form data-f="plato"><h2>Guardar comida</h2>${campo('n', '¿Cómo la llamas?', `Mi ${nombreToma(b.dataset.v).toLowerCase()}`, 'maxlength="60" required', 'Podrás añadirla entera con un toque desde «Mis comidas».')}<div class="fila"><button class="fuerte">Guardar</button>${CERRAR}</div></form>`); $('#f-n').select(); },
+    'guardar-plato'(b) { apunte = { c: b.dataset.v }; abrir(`<form data-f="plato"><h2>Guardar comida</h2>${campo('n', '¿Cómo la llamas?', `Mi ${nombreToma(b.dataset.v).toLowerCase()}`, 'maxlength="60" required', 'Podrás añadirla entera con un toque desde «Mis comidas».')}<div class="fila"><button class="fuerte">Guardar</button>${CERRAR}</div></form>`); },
     'poner-plato'() { conCafe(apunte.c, () => poner({ plato: apunte.plato })); pintar(); volver(); avisar('Apuntado'); },
     'borrar-plato'() { Datos.set('plato/' + apunte.plato.plato, null); volver(); avisar('Comida borrada'); },
     vaso(b) { const k = 'agua/' + diaApunte(), n = +b.dataset.v; Datos.set(k, Datos.get(k) === n ? n - 1 : n); pintar(); const z = $(`[data-a=vaso][data-v="${n}"]`); if (z) z.focus({ preventScroll: true }); },
     ritmo(b) { cambiarPerfil({ ritmo: b.dataset.v }); pintar(true); avisar('Ritmo cambiado'); },
     'modo-menu'(b) { cambiarPerfil({ raciones: b.dataset.v === 'si' }); pintar(true); avisar('Menú cambiado'); },
     contar(b) { const l = casaLista(); if (b.dataset.v) return abrirEd(l.find((x) => x.id === b.dataset.v)); const q = porContar().map((x) => x.id); if (q.length) abrirEd(l.find((x) => x.id === q[0]), q); },
-    'plato-nuevo'(b) { abrirEd({ t: b.dataset.v || filtro.t }); $('#f-n').focus(); }, 'saltar-plato': () => siguiente(),
+    'plato-nuevo'(b) { abrirEd({ t: b.dataset.v || filtro.t }); }, 'saltar-plato': () => siguiente(),
     'plato-no'() { const v = Datos.get('casa/' + ed.id) || {}; Datos.set('casa/' + ed.id, ed.mio ? null : Object.assign({}, v, { no: true })); if (ed.cola) siguiente(); else { dlg.close(); pintar(); avisar(ed.mio ? 'Plato borrado' : 'Quitado. Puedes recuperarlo al final de la lista.'); } },
     'plato-si'(b) { Datos.set('casa/' + b.dataset.v, Object.assign({}, Datos.get('casa/' + b.dataset.v), { no: false })); pintar(); },
     filtrar(b) { filtro.t = b.dataset.v; b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); $('#platos').innerHTML = listaPlatos(); },
-    'quitar-ing'(b) { delete ed.ing[b.dataset.v]; pintarEd(); }, 'poner-ing'(b) { const k = b.dataset.v, u = unidad(k)[0]; ed.ing[k] = u > 1 && !Casa.esLegumbre(k) ? u : (Casa.RAC[k] ? Math.min(150, Casa.RAC[k][1]) : 50); $('#f-ing').value = ''; $('#ring').innerHTML = ''; pintarEd(); const i = $('#g-' + k); i.focus(); i.select(); },
+    'quitar-ing'(b) { delete ed.ing[b.dataset.v]; pintarEd(); }, 'poner-ing'(b) { const k = b.dataset.v, u = unidad(k)[0]; ed.ing[k] = u > 1 && !Casa.esLegumbre(k) ? u : (Casa.RAC[k] ? Math.min(150, Casa.RAC[k][1]) : 50); $('#f-ing').value = ''; $('#ring').innerHTML = ''; pintarEd(); $('#g-' + k).closest('li').scrollIntoView({ block: 'nearest' }); },
     'batido-menu'(b) { const l = 'menu/' + P.lunes(P.hoy()); Datos.set(l, Object.assign({}, Datos.get(l), { [b.dataset.v + '-snack']: b.dataset.r })); pintar(); avisar('Menú cambiado'); },
     'cafe-menu'(b) { const l = 'menu/' + P.lunes(P.hoy()), v = Object.assign({}, Datos.get(l)), k = b.dataset.v + '-sincafe'; if (v[k]) delete v[k]; else v[k] = 'si'; Datos.set(l, v); pintar(); avisar(v[k] ? 'Café quitado' : 'Café puesto'); },
     'elegir-menu': (b) => elegirMenu(b.dataset.v), 'poner-menu'(b) { const l = 'menu/' + P.lunes(P.hoy()); Datos.set(l, Object.assign({}, Datos.get(l), { [b.dataset.v]: b.dataset.r })); dlg.close(); pintar(); avisar('Menú cambiado'); },

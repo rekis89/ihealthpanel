@@ -23,9 +23,17 @@ const fuera=[];for(const e of Entreno.E)Dibujos.D[e.id].slice(0,2).forEach((q,i)
 ok('ningún dibujo se sale del marco ni atraviesa el suelo',!fuera.length,fuera.join());
 const al=Diario.TODO.filter(x=>!x.receta),raro=al.filter(x=>!(x.k>=0&&x.k<=900&&x.p>=0&&x.p*4<=x.k+25&&x.g>0&&x.r));
 ok('alimentos con datos coherentes',!raro.length,al.length+' '+raro.map(x=>x.n));ok('alimentos sin repetir',new Set(Diario.TODO.map(x=>x.b)).size===Diario.TODO.length);
-ok('buscar sin tildes',Diario.buscar('salmon')[0].x.n.startsWith('Salmón')&&Diario.buscar('cafe leche')[0].x.n==='Café con leche'&&!Diario.buscar('zzz').length);
-const ap=(c,n,k,q=1)=>({c,n,q,u:'g',kb:k,pb:0});ok('total con apunte sin dato',JSON.stringify(Diario.total([ap('cena','a',100,2),ap('cena','b',null)]))==='{"k":200,"p":0,"sin":1}');
+ok('buscar sin tildes',Diario.buscar('salmon')[0].n.startsWith('Salmón')&&Diario.buscar('cafe leche')[0].n==='Café con leche'&&!Diario.buscar('zzz').length);
+const ap=(c,n,k,q=1)=>({c,n,q,u:'g',kb:k,pb:0});ok('total con apunte sin dato',JSON.stringify(Diario.total([ap('cena','a',100,2),ap('cena','b',null)]))==='{"k":200,"p":0,"h":0,"f":0,"sin":1,"parcial":1}');
 ok('media ignora días incompletos',(m=>m.n===1&&m.k===900)(Diario.media([[ap('desayuno','a',300),ap('comida','b',300),ap('cena','c',300)],[ap('cena','c',50)]])));
 ok('habituales por comida',Diario.habituales([ap('cena','x',1),ap('cena','x',1),ap('desayuno','y',1)],'desayuno')[0].n==='y');
+const cuadra=(k,p,h,f)=>f>=0&&h>=0&&Math.abs(4*p+4*h+9*f-k)<=Math.max(6,k*.03),alc=['Cerveza','Vino','Copa con refresco'],desc=al.filter(x=>!alc.includes(x.n)&&!cuadra(x.k,x.p,x.h,x.f)),descR=Comida.R.filter(x=>!cuadra(x.kcal,x.prot,x.hid,x.grasa));
+ok('hidratos, proteína y grasas cuadran con las calorías',!desc.length&&!descR.length&&Object.keys(Comida.I).every(k=>k in Comida.GRASA),desc.concat(descR).map(x=>x.n||x.nombre).join());
+ok('ideas para cada comida',Comida.TIPOS.every(([t])=>Diario.ideas(t).every(Boolean)));
+ok('mis alimentos salen antes',Diario.buscar('yogur',5,[{n:'Yogur del súper',kr:80,propio:'x'}])[0].propio==='x');
+ok('medidas por ración y por gramos',(m=>m[0].q===1&&Math.abs(m[0].kb-m[1].kb*m[1].q)<1e-9&&Math.abs(m[0].fb-m[1].fb*m[1].q)<1e-9)(Diario.medidas(al[1])));
+ok('apunte antiguo se completa',(e=>Math.abs(e.kb*e.q-4*e.pb*e.q-4*e.hb*e.q-9*e.fb*e.q)<3)(Diario.completar({c:'cena',n:'Tofu',q:1,u:'ración',kb:150,pb:16.2})));
+ok('reparto del día suma las calorías',[1200,1600,2000,2600].every(k=>(m=>Math.abs(4*m.p+4*m.h+9*m.f-k)<=45&&m.h>=100)(Plan.macros(k,100)))&&Plan.macros(1800,null)===null);
+ok('vasos: sin objetivo con riñón o corazón',Plan.vasos({sexo:'m'})===6&&Plan.vasos({sexo:'h'})===8&&Plan.vasos({sexo:'n'})===7&&Plan.vasos({sexo:'h',salud:{corazon:true}})===null);
 document.title=mal?mal+' fallos':'Todo bien';document.getElementById('o').textContent=o.join('\n')+'\n\n'+document.title;
 </script></body></html>

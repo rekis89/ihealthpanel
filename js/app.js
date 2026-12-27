@@ -174,7 +174,7 @@
   }
 
   const subnav = (r) => `<div class="fila sub">${[['diario', 'Diario'], ['comer', 'Menú y compra']].map(([k, l]) => `<a class="boton" href="#${k}"${k === r ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</div>`;
-  const apuntes = (f) => Datos.lista('diario/' + f).map(([id, e]) => Object.assign({ id }, e));
+  const apuntes = (f) => Datos.lista('diario/' + f).map(([id, e]) => Object.assign({ id }, Diario.completar(e)));
   const medida = (e) => (e.u === 'g' ? `${nf(e.q)} g` : e.q === 1 ? e.u : `${nf(e.q, e.q % 1 ? 1 : 0)} × ${e.u}`);
   const redondo = (n) => nf(Math.round(n / 5) * 5);
   function barra(c, t) {
@@ -182,15 +182,38 @@
     return `<p><span class="num" style="font-size:1.9rem">${redondo(t.k)}</span> de unas ${nf(c.kcal)} kcal${c.prot ? ` · ${nf(t.p)} de ${c.prot} g de proteína` : ''}</p><div class="barrita"><i style="width:${pct}%"></i></div>
       <p class="peq suave">${t.sin ? `Hay ${t.sin} ${t.sin > 1 ? 'apuntes' : 'apunte'} sin calorías, así que el total es mayor. ` : ''}${quedan > 50 ? `Te quedan unas ${redondo(quedan)}.` : quedan >= -100 ? 'Estás en lo previsto.' : 'Has comido más de lo previsto. Un día no cambia nada: mañana, normal.'}</p>`;
   }
+  const TOMAS = ['desayuno', 'comida', 'snack', 'cena'].map((k) => Comida.TIPOS.find((x) => x[0] === k));
+  const nombreToma = (k) => TOMAS.find((x) => x[0] === k)[1];
+  /** Margen orientativo de una comida según el reparto del plan. */
+  const margen = (c, k) => { const x = c.kcal * TOMAS.find((t) => t[0] === k)[2]; return `${nf(Math.round(x * 0.85 / 10) * 10)}–${nf(Math.round(x * 1.15 / 10) * 10)} kcal`; };
+  const VASO = '<svg viewBox="0 0 24 30" aria-hidden="true"><path class="ag" d="M5.2 11h13.6L17.4 26H6.6z"/><path d="M3.5 3h17l-2.2 24H5.7z"/></svg>';
+  const CORAZON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.6 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.3-8.5 11.2-8.5 11.2z"/></svg>';
+  /** Círculo del día: comidas, lo que queda y entreno; debajo, el reparto. */
+  function panel(c, f, t) {
+    const quedan = c.kcal - t.k, en = Datos.get('entreno/' + f), m = P.macros(c.kcal, c.prot), L = 2 * Math.PI * 52;
+    const macro = (n, v, o) => `<div><p>${n}</p><div class="barrita"><i style="width:${o ? Math.min(100, 100 * v / o) : 0}%"></i></div><p class="num">${nf(v)}${o ? ` de ${o}` : ''} g</p></div>`;
+    return `<section class="pista panel"><div class="aro"><div><b class="num">${redondo(t.k)}</b><span>kcal comidas</span></div>
+      <div class="disco"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><circle class="v" cx="60" cy="60" r="52" stroke-dasharray="${(L * Math.min(1, t.k / c.kcal)).toFixed(1)} 400"${t.k < 5 ? ' visibility="hidden"' : ''}/></svg><p><b class="num">${redondo(Math.abs(quedan))}</b><span>${quedan >= 0 ? 'kcal quedan' : 'kcal de más'}</span></p></div>
+      <div><b class="num">${en ? en.min : 0}</b><span>min de entreno</span></div></div>
+      <div class="macros">${macro('Hidratos', t.h, m && m.h)}${macro('Proteína', t.p, m && m.p)}${macro('Grasas', t.f, m && m.f)}</div>
+      ${t.sin || t.parcial || quedan < -100 ? `<p class="peq">${quedan < -100 ? 'Un día no cambia nada: mañana, normal. ' : ''}${t.sin ? `Hay ${t.sin} ${t.sin > 1 ? 'apuntes' : 'apunte'} sin calorías, así que el total es mayor. ` : ''}${t.parcial ? `El reparto no incluye ${t.parcial} ${t.parcial > 1 ? 'apuntes' : 'apunte'} a mano.` : ''}</p>` : ''}</section>`;
+  }
+  function agua(c, f) {
+    const n = Datos.get('agua/' + f) || 0, meta = P.vasos(c.p);
+    return `<section class="hoja"><div class="fila sep"><h2>Agua</h2><span class="num">${nf(n * 0.25, 2)} l</span></div><div class="vasos">${Array.from({ length: Math.min(20, Math.max(meta || 6, n + 1)) }, (_, i) => `<button data-a="vaso" data-v="${i + 1}" aria-pressed="${i < n}" aria-label="Vaso ${i + 1}">${VASO}</button>`).join('')}</div>
+      <p class="peq suave">${meta ? `Cada vaso son 250 ml. ${n >= meta ? 'Ya has llegado a lo orientativo.' : `Lo orientativo para ti son unos ${meta}; más si hace calor o entrenas.`}` : 'Cada vaso son 250 ml. Pregunta a tu médico cuánto te conviene beber.'}</p></section>`;
+  }
   V.diario = (c) => {
     const f = diaDiario || c.hoy, es = apuntes(f), t = Diario.total(es), menu = f >= P.lunes(c.hoy) ? semanaMenu(c, P.lunes(f))[(P.aFecha(f).getUTCDay() + 6) % 7] : [], ayer = apuntes(P.sumar(f, -1));
-    const sem = Array.from({ length: 7 }, (_, i) => P.sumar(c.hoy, -1 - i)).map(apuntes), m = c.numeros && Diario.media(sem);
-    const orden = ['desayuno', 'comida', 'snack', 'cena'].map((k) => Comida.TIPOS.find((x) => x[0] === k));
-    return `${subnav('diario')}<section class="hoja"><h1>${f === c.hoy ? 'Hoy' : f === P.sumar(c.hoy, -1) ? 'Ayer' : fecha(f, { weekday: 'long' })}</h1><div class="fila"><button data-a="dia-diario" data-v="${P.sumar(f, -1)}">Día anterior</button>${f < c.hoy ? `<button data-a="dia-diario" data-v="${P.sumar(f, 1)}">Día siguiente</button>` : ''}</div>${c.numeros ? barra(c, t) : '<p class="suave">Apunta lo que comes, sin calorías. Sirve para ver costumbres, no para juzgarte.</p>'}
-      ${orden.map(([k, l]) => { const xs = es.filter((e) => e.c === k), me = menu.find((x) => x.tipo === k && x.receta), ay = ayer.filter((e) => e.c === k); return `<div class="toma"><div class="fila sep"><h2>${l}</h2><button data-a="anotar" data-v="${k}" aria-label="Añadir a ${l.toLowerCase()}">Añadir</button></div>
-        ${xs.length ? `<ul class="lista">${xs.map((e) => `<li class="fila sep"><button class="enlace izq" data-a="editar-apunte" data-v="${e.id}">${esc(e.n)}<span class="peq suave">${esc(medida(e))}</span></button>${c.numeros ? `<span class="num">${e.kb == null ? 'sin dato' : `${redondo(Diario.kcal(e))} kcal`}</span>` : ''}</li>`).join('')}</ul>`
-          : `<div class="fila" style="column-gap:1.4rem">${me ? `<button class="enlace" data-a="del-menu" data-v="${k}">He comido lo del menú: ${esc(me.receta.nombre.toLowerCase())}</button>` : ''}${ay.length ? `<button class="enlace" data-a="de-ayer" data-v="${k}">Repetir lo del día anterior</button>` : ''}${!me && !ay.length ? '<span class="suave">Nada apuntado</span>' : ''}</div>`}</div>`; }).join('')}</section>
-      ${c.numeros ? `<section class="hoja"><h2>Últimos siete días</h2>${m ? `<p>De media, unas ${redondo(m.k)} kcal al día en ${m.n} ${m.n > 1 ? 'días completos' : 'día completo'}. Tu plan son unas ${nf(c.kcal)}.</p>${m.n >= 3 && m.k < P.SUELO[c.p.sexo] * 0.9 ? '<p class="nota">Es muy poco. Si lo has apuntado todo, come más: quedarte corto te cansa, te hace perder músculo y favorece los atracones. Si te cuesta comer más, habla con tu médico.</p>' : ''}` : '<p>Cuando tengas días con al menos tres comidas apuntadas, aquí verás tu media.</p>'}<p class="peq suave">Las calorías son aproximadas y casi todo el mundo se olvida de algo. Fíjate en la tendencia, no en el número exacto.</p></section>` : ''}`;
+    const sem = Array.from({ length: 7 }, (_, i) => P.sumar(c.hoy, -1 - i)).map(apuntes), m = c.numeros && Diario.media(sem), l = P.lunes(f), sig = P.sumar(l, 7);
+    return `${subnav('diario')}<section class="hoja"><div class="fila sep"><h1>${f === c.hoy ? 'Hoy' : f === P.sumar(c.hoy, -1) ? 'Ayer' : fecha(f, { weekday: 'long', month: 'short' })}</h1><div class="fila"><button class="mas" data-a="dia-diario" data-v="${P.sumar(f, -7)}" aria-label="Semana anterior">‹</button><button class="mas" data-a="dia-diario" data-v="${P.sumar(f, 7) > c.hoy ? c.hoy : P.sumar(f, 7)}" aria-label="Semana siguiente"${sig > c.hoy ? ' disabled' : ''}>›</button></div></div>
+      <div class="dias semana">${DSEM.map((x, i) => { const d = P.sumar(l, i); return `<button data-a="dia-diario" data-v="${d}" aria-pressed="${d === f}" aria-label="${fecha(d, { weekday: 'long' })}"${d > c.hoy ? ' disabled' : ''}><span>${x}</span><b class="num">${+d.slice(8)}</b><i${Datos.lista('diario/' + d).length ? ' class="si"' : ''}></i></button>`; }).join('')}</div>${c.numeros ? '' : '<p class="suave">Apunta lo que comes, sin calorías. Sirve para ver costumbres, no para juzgarte.</p>'}</section>
+      ${c.numeros ? panel(c, f, t) : ''}
+      <div class="dos">${TOMAS.map(([k, n]) => { const xs = es.filter((e) => e.c === k), me = menu.find((x) => x.tipo === k && x.receta), ay = ayer.filter((e) => e.c === k); return `<section class="hoja toma"><div class="fila sep"><div><h2>${n}</h2>${c.numeros ? `<p class="peq suave">${xs.length ? `<b class="num">${redondo(Diario.total(xs).k)} kcal</b> · ` : ''}Orientativo: ${margen(c, k)}</p>` : ''}</div><button class="mas fuerte" data-a="anotar" data-v="${k}" aria-label="Añadir a ${n.toLowerCase()}">+</button></div>
+        ${xs.length ? `<ul class="lista">${xs.map((e) => `<li class="fila sep"><button class="enlace izq" data-a="editar-apunte" data-v="${e.id}">${esc(e.n)}<span class="peq suave">${esc(medida(e))}</span></button>${c.numeros ? `<span class="num">${e.kb == null ? 'sin dato' : `${redondo(Diario.kcal(e))} kcal`}</span>` : ''}</li>`).join('')}</ul>${xs.length > 1 ? `<div><button class="enlace" data-a="guardar-plato" data-v="${k}">Guardar como comida habitual</button></div>` : ''}`
+          : me || ay.length ? `<div class="fila" style="column-gap:1.4rem">${me ? `<button class="enlace" data-a="del-menu" data-v="${k}">He comido lo del menú: ${esc(me.receta.nombre.toLowerCase())}</button>` : ''}${ay.length ? `<button class="enlace" data-a="de-ayer" data-v="${k}">Repetir lo del día anterior</button>` : ''}</div>` : ''}</section>`; }).join('')}
+      ${agua(c, f)}
+      ${c.numeros ? `<section class="hoja"><h2>Últimos siete días</h2>${m ? `<p>De media, unas ${redondo(m.k)} kcal al día en ${m.n} ${m.n > 1 ? 'días completos' : 'día completo'}. Tu plan son unas ${nf(c.kcal)}.</p>${m.n >= 3 && m.k < P.SUELO[c.p.sexo] * 0.9 ? '<p class="nota">Es muy poco. Si lo has apuntado todo, come más: quedarte corto te cansa, te hace perder músculo y favorece los atracones. Si te cuesta comer más, habla con tu médico.</p>' : ''}` : '<p>Cuando tengas días con al menos tres comidas apuntadas, aquí verás tu media.</p>'}<p class="peq suave">Las calorías son aproximadas y casi todo el mundo se olvida de algo. Fíjate en la tendencia, no en el número exacto. El entreno no suma calorías para comer: tu plan ya cuenta con tu actividad diaria.</p></section>` : ''}</div>`;
   };
 
   V.comer = (c) => {
@@ -258,29 +281,82 @@
   /* ---------- diario ---------- */
   const tomaAhora = () => { const h = new Date().getHours(); return h < 11 ? 'desayuno' : h < 17 ? 'comida' : h < 20 ? 'snack' : 'cena'; };
   const diaApunte = () => (ruta() === 'diario' && diaDiario) || P.hoy();
-  const guardarApunte = (e, id, f) => Datos.set(`diario/${f || diaApunte()}/${id || Date.now().toString(36) + Math.random().toString(36).slice(2, 6)}`, e);
-  const limpiar = (e, c) => ({ c: c || e.c, n: e.n, q: e.q, u: e.u, kb: e.kb == null ? null : Math.round(e.kb * 1000) / 1000, pb: Math.round((e.pb || 0) * 1000) / 1000 });
-  const fila = (t, s, at) => `<li><button type="button" class="opcion" ${at}><span>${esc(t)}</span><span class="peq suave">${esc(s)}</span></button></li>`;
-  function resultados(txt) {
-    const num = contexto().numeros;
-    if (txt.trim()) { const r = Diario.buscar(txt, 8); return (r.length ? r.map(({ x, i }) => fila(x.n, x.receta ? `Receta${num ? ` · ${redondo(x.kr)} kcal` : ''}` : `${x.r}${num ? ` · ${redondo(x.k * x.g / 100)} kcal` : ''}`, `data-a="elegir" data-v="${i}"`)).join('') : '<li class="suave">No está en la lista.</li>') + `<li><button type="button" class="enlace" data-a="a-mano">Apuntar «${esc(txt.trim())}» a mano</button></li>`; }
-    apunte.hab = Diario.habituales(Datos.lista('diario').slice(-300).map((x) => x[1]), apunte.c, 6);
-    return apunte.hab.length ? `<li class="suave peq">Lo que más repites, a un toque</li>${apunte.hab.map((e, i) => fila(e.n, medida(e) + (num && e.kb != null ? ` · ${redondo(Diario.kcal(e))} kcal` : ''), `data-a="habitual" data-v="${i}"`)).join('')}` : '<li class="suave">Escribe un alimento, un plato o una receta. Lo que repitas aparecerá aquí a un toque.</li>';
+  const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const guardarApunte = (e, id, f) => { const i = id || nuevoId(); Datos.set(`diario/${f || diaApunte()}/${i}`, e); return i; };
+  const mil = (v) => (v == null ? null : Math.round(v * 1000) / 1000);
+  const limpiar = (e, c) => ({ c: c || e.c, n: e.n, q: e.q, u: e.u, kb: mil(e.kb), pb: mil(e.pb), hb: mil(e.hb), fb: mil(e.fb) });
+  const clave = (n) => Diario.llano(n).replace(/[^a-z0-9]/g, '') || 'x' + [...n].map((x) => x.codePointAt(0).toString(36)).join('');
+  const propios = () => Datos.lista('propio').map(([propio, x]) => Object.assign({}, x, { propio }));
+  const platos = () => Datos.lista('plato').map(([id, x]) => Object.assign({ plato: id }, x));
+  const alimento = (n) => propios().find((x) => x.n === n) || Diario.TODO.find((x) => x.n === n);
+  const TABS = [['rec', 'Recientes'], ['fav', 'Favoritos'], ['mis', 'Mis comidas']];
+
+  /** Apunte listo para añadir, con la última cantidad usada si ya se ha comido antes. */
+  function propuesta(x) {
+    const ms = Diario.medidas(x), ya = apunte.previos.get(Diario.llano(x.n)), m = (ya && ms.find((y) => y.u === ya.u)) || ms[0];
+    return Object.assign({ n: x.n }, m, { q: ya && m.u === ya.u ? ya.q : m.q });
   }
-  D.anotar = (c) => {
-    apunte = { c: c || tomaAhora() };
-    abrir(`<form data-f="nada"><h2>¿Qué has comido?</h2>${selec('toma', 'Comida', apunte.c, Comida.TIPOS.map((x) => [x[0], x[1]]))}${campo('buscar', 'Buscar', '', 'type="search" autocomplete="off" maxlength="60" placeholder="Por ejemplo: tortilla"')}<ul class="lista" id="res" aria-live="polite">${resultados('')}</ul><div>${CERRAR}</div></form>`);
-    $('#f-buscar').focus();
-  };
-  /** Segundo paso: cantidad. ms = formas de medir; vacío = apunte a mano. */
+  function filasDe(txt) {
+    const dePlato = (x) => ({ n: x.n, plato: x }), deX = (x) => ({ n: x.n, e: propuesta(x) }), ll = Diario.llano(txt.trim());
+    if (ll) return [...platos().filter((x) => Diario.llano(x.n).includes(ll)).map(dePlato), ...Diario.buscar(txt, 25, propios()).map(deX)];
+    if (apunte.tab === 'fav') return Datos.lista('favorito').map(([, e]) => ({ n: e.n, e })).sort((a, b) => a.n.localeCompare(b.n, 'es'));
+    if (apunte.tab === 'mis') return [...platos().map(dePlato), ...propios().map(deX)];
+    const h = Diario.habituales(apunte.todos, apunte.c, 15).map((e) => ({ n: e.n, e })), hay = new Set(h.map((x) => Diario.llano(x.n)));
+    return h.length >= 6 ? h : [...h, ...Diario.ideas(apunte.c).filter((x) => !hay.has(x.b)).map((x) => Object.assign(deX(x), { idea: 1 }))];
+  }
+  function resultados(txt) {
+    const num = contexto().numeros, fs = apunte.filas = filasDe(txt), b = txt.trim(); let idea = false;
+    const html = fs.map((x, i) => {
+      const k = x.plato ? Diario.total(x.plato.es).k : x.e.kb == null ? null : Diario.kcal(x.e), cab = x.idea && !idea ? '<li class="suave peq">Ideas para esta comida</li>' : ''; idea = idea || !!x.idea;
+      const sub = x.plato ? x.plato.es.map((e) => e.n).join(', ') : medida(x.e) + (x.e.g > 1 ? ` (${nf(x.e.g * x.e.q)} g)` : '');
+      return `${cab}<li class="alim"><button type="button" class="opcion" data-a="elegir" data-v="${i}"><span>${esc(x.n)}</span><span class="peq suave">${num && k != null ? `${redondo(k)} kcal · ` : ''}${esc(sub)}</span></button><button type="button" class="mas" data-a="rapido" data-v="${i}" aria-pressed="false" aria-label="Añadir ${esc(x.n)}">+</button></li>`;
+    }).join('');
+    const vacio = b ? 'No está en la lista. Puedes crearlo o apuntarlo a mano.' : { fav: 'Aún no tienes favoritos. Abre un alimento y pulsa «Favorito».', mis: 'Aquí salen las comidas que guardes enteras y los alimentos que crees tú.' }[apunte.tab];
+    return `${html || `<li class="suave">${vacio}</li>`}<li class="fila" style="column-gap:1.4rem"><button type="button" class="enlace" data-a="crear">Crear alimento</button><button type="button" class="enlace" data-a="a-mano">Apuntar a mano</button></li>`;
+  }
+  function cuenta() {
+    const c = contexto(), es = apuntes(diaApunte()).filter((e) => e.c === apunte.c), k = c.numeros ? ` · ${redondo(Diario.total(es).k)} kcal` : '';
+    return es.length ? `<b>${es.length} ${es.length > 1 ? 'alimentos' : 'alimento'}${k}</b>${c.numeros ? `<br><span class="peq suave">Orientativo: ${margen(c, apunte.c)}</span>` : ''}` : `<span class="suave">Nada apuntado aún${c.numeros ? `<br><span class="peq">Orientativo: ${margen(c, apunte.c)}</span>` : ''}</span>`;
+  }
+  const refrescar = () => { $('#res').innerHTML = resultados($('#f-buscar').value); $('#res').scrollTop = 0; $('#cuenta').innerHTML = cuenta(); $('#tabs').hidden = !!$('#f-buscar').value.trim(); dlg.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === apunte.tab)); };
+  /** Lista para añadir varios alimentos seguidos. */
+  function listar(txt) {
+    apunte.todos = Datos.lista('diario').slice(-400).map((x) => Diario.completar(x[1])); apunte.previos = new Map(apunte.todos.map((e) => [Diario.llano(e.n), e]));
+    Object.assign(apunte, { id: null, ms: null, lista: true });
+    abrir(`<form data-f="nada"><div class="fila sep"><select id="f-toma" name="toma" aria-label="Comida del día">${TOMAS.map(([k, n]) => op(k, n, apunte.c)).join('')}</select><button type="button" class="enlace" data-a="cerrar">Cerrar</button></div>
+      <input id="f-buscar" type="search" aria-label="Buscar alimento, plato o receta" autocomplete="off" maxlength="60" placeholder="Buscar alimento, plato o receta" value="${esc(txt || '')}"><div class="tabs" id="tabs">${TABS.map(([k, n]) => `<button type="button" data-a="tab" data-v="${k}" aria-pressed="false">${n}</button>`).join('')}</div>
+      <ul class="lista" id="res"></ul><div class="fila sep pie"><p id="cuenta" aria-live="polite"></p><button type="button" class="fuerte" data-a="cerrar">Hecho</button></div></form>`, 'registro');
+    refrescar();
+  }
+  D.anotar = (c) => { apunte = { c: c || tomaAhora(), tab: 'rec' }; listar(); $('#f-buscar').focus(); };
+  const volver = () => { if (apunte.lista) listar(apunte.txt); else dlg.close(); };
+  const ATRAS = () => `<button type="button" data-a="volver">${apunte.lista ? 'Volver' : 'Cerrar'}</button>`;
+  /** Ficha con la cantidad. ms = formas de medir; vacío = apunte a mano. */
   function cantidad(n, ms, i, id) {
-    const num = contexto().numeros, m = ms && ms[i]; Object.assign(apunte, { n, ms, id });
-    abrir(`<form data-f="cantidad"><h2>${ms ? esc(n) : 'Apuntar a mano'}</h2>${ms ? `<div class="rejilla">${campo('q', 'Cantidad', m.q, 'type="number" inputmode="decimal" step="any" min="0.1" max="3000" required')}${ms.length > 1 ? selec('u', 'Medida', i, ms.map((x, k) => [k, x.u === 'g' ? 'gramos' : `${x.u} (${x.g} g)`])) : `<p style="align-self:end;padding-bottom:.7rem">× ${esc(m.u)}</p>`}</div>${num && m.kb != null ? '<p class="nota" id="calc" aria-live="polite"></p>' : ''}`
-      : `${campo('n', '¿Qué era?', n, 'maxlength="60" required')}${num ? campo('k', 'Calorías, si las sabes', '', 'type="number" inputmode="numeric" min="0" max="5000"', 'Mira la etiqueta. Si no lo sabes, déjalo vacío.') : ''}`}
-      <div class="fila"><button class="fuerte">Guardar</button>${id ? '<button type="button" class="peligro" data-a="borrar-apunte">Borrar</button>' : ''}${CERRAR}</div></form>`);
+    const num = contexto().numeros, m = ms && ms[i], x = ms && alimento(n); if ($('#f-buscar')) apunte.txt = $('#f-buscar').value; Object.assign(apunte, { n, ms, id });
+    const toma = selec('toma', 'Comida', apunte.c, TOMAS.map((t) => [t[0], t[1]]));
+    abrir(`<form data-f="cantidad"><div class="fila sep">${ATRAS()}${ms ? `<button type="button" class="fav" data-a="favorito" aria-pressed="${!!Datos.get('favorito/' + clave(n))}">${CORAZON}Favorito</button>` : ''}</div><h2>${ms ? esc(n) : 'Apuntar a mano'}</h2>
+      ${ms ? `${num && m.kb != null ? '<div id="calc" aria-live="polite"></div>' : ''}<div class="paso"><button type="button" class="mas" data-a="sumar" data-v="-1" aria-label="Menos">−</button><input name="q" type="number" inputmode="decimal" step="any" min="0.1" max="3000" required aria-label="Cantidad" value="${m.q}"><button type="button" class="mas" data-a="sumar" data-v="1" aria-label="Más">+</button></div>
+        <div class="rejilla">${ms.length > 1 ? selec('u', 'Medida', i, ms.map((y, k) => [k, y.u === 'g' ? 'gramos' : `${y.u} (${nf(y.g)} g)`])) : `<div class="campo"><b>Medida</b><p style="padding:.6rem 0">${esc(m.u)}</p></div>`}${toma}</div>`
+      : `${campo('n', '¿Qué era?', n, 'maxlength="60" required')}${num ? campo('k', 'Calorías, si las sabes', '', 'type="number" inputmode="numeric" min="0" max="5000"', 'Si no lo sabes, déjalo vacío.') : ''}${toma}`}
+      <div class="fila"><button class="fuerte">${id ? 'Guardar cambios' : 'Añadir'}</button>${id ? '<button type="button" class="peligro" data-a="borrar-apunte">Borrar</button>' : ''}${!id && x && x.propio ? `<button type="button" class="enlace peligro" data-a="borrar-propio" data-v="${x.propio}">Quitar de mis alimentos</button>` : ''}</div></form>`);
     calcular();
   }
-  function calcular() { const e = $('#calc'), f = e && e.closest('form'); if (!e) return; const m = apunte.ms[f.u ? +f.u.value : 0], q = Number(f.q.value); e.textContent = q > 0 ? `Unas ${redondo(m.kb * q)} kcal y ${nf(m.pb * q)} g de proteína` : ''; }
+  function calcular() {
+    const e = $('#calc'), f = e && e.closest('form'); if (!e) return; const m = apunte.ms[f.u ? +f.u.value : 0], q = Number(f.q.value) || 0, g = (v) => (v == null ? '–' : `${nf(v * q, v * q < 10 ? 1 : 0)} g`);
+    e.innerHTML = `<p><b class="num">${redondo(m.kb * q)}</b> kcal</p><dl class="datos"><div><dt>Hidratos</dt><dd>${g(m.hb)}</dd></div><div><dt>Proteína</dt><dd>${g(m.pb)}</dd></div><div><dt>Grasas</dt><dd>${g(m.fb)}</dd></div></dl>`;
+  }
+  function crear(n) {
+    const num = contexto().numeros, dato = (k, l, at) => campo(k, l, '', `type="number" inputmode="decimal" step="any" min="0" ${at}`);
+    abrir(`<form data-f="propio"><div>${ATRAS()}</div><h2>Crear alimento</h2>${campo('n', 'Nombre', n, 'maxlength="60" required')}${num ? `<p class="suave">Copia los datos de la etiqueta. Se guarda para otras veces.</p><div class="rejilla">${selec('por', 'Los datos son por', 'g', [['g', '100 gramos'], ['r', 'Una ración entera']])}${dato('g', 'Gramos de tu ración', 'max="3000" value="100"')}</div>
+      <div class="rejilla cuatro">${dato('k', 'Calorías (kcal)', 'max="5000" required')}${dato('h', 'Hidratos (g)', 'max="1000"')}${dato('p', 'Proteína (g)', 'max="1000"')}${dato('f', 'Grasas (g)', 'max="1000"')}</div>` : ''}<p class="error" role="alert"></p><div><button class="fuerte">Guardar</button></div></form>`);
+    $('#f-n').focus();
+  }
+  function verPlato(x) {
+    const num = contexto().numeros; apunte.txt = $('#f-buscar').value; apunte.plato = x;
+    abrir(`<div class="cuerpo"><div>${ATRAS()}</div><h2>${esc(x.n)}</h2>${num ? `<p class="num">${redondo(Diario.total(x.es).k)} kcal</p>` : ''}<ul class="lista">${x.es.map((e) => `<li>${esc(e.n)} <span class="peq suave">${esc(medida(e))}</span></li>`).join('')}</ul><div class="fila"><button class="fuerte" data-a="poner-plato">Añadir todo</button><button class="peligro" data-a="borrar-plato">Borrar esta comida</button></div></div>`);
+  }
+  const poner = (x) => (x.plato ? x.plato.es : [x.e]).map((e) => guardarApunte(limpiar(e, apunte.c)));
   let G = null;
   function guia(id) { G = { g: Coach.GUIAS.find((x) => x.id === id), i: 0 }; pasoGuia(); }
   function pasoGuia() {
@@ -337,13 +413,28 @@
     'mover-fecha'(b) { cambiarPerfil({ fechaMeta: b.dataset.v }); pintar(); avisar('Fecha cambiada'); },
     ajustes() { location.hash = 'ajustes'; }, nube: D.nube, entrar: D.entrar, nike: () => D.nike(),
     anotar: (b) => D.anotar(b.dataset.v), 'dia-diario'(b) { diaDiario = b.dataset.v; pintar(); },
-    elegir(b) { const x = Diario.TODO[+b.dataset.v]; apunte.c = $('#f-toma').value; cantidad(x.n, Diario.medidas(x), 0); },
-    habitual(b) { guardarApunte(limpiar(apunte.hab[+b.dataset.v], $('#f-toma').value)); dlg.close(); pintar(); avisar('Apuntado'); },
-    'a-mano'() { apunte.c = $('#f-toma').value; cantidad($('#f-buscar').value.trim(), null); },
-    'del-menu'(b) { const f = diaApunte(), x = semanaMenu(contexto(), P.lunes(f))[(P.aFecha(f).getUTCDay() + 6) % 7].find((y) => y.tipo === b.dataset.v); guardarApunte(limpiar({ c: x.tipo, n: x.receta.nombre, q: 1, u: 'ración', kb: x.kcal, pb: x.prot })); pintar(); avisar('Apuntado'); },
+    tab(b) { apunte.tab = b.dataset.v; refrescar(); }, volver, crear() { apunte.txt = $('#f-buscar').value; crear(apunte.txt.trim()); },
+    elegir(b) {
+      const { e, plato } = apunte.filas[+b.dataset.v]; if (plato) return verPlato(plato);
+      const x = alimento(e.n), ms = x ? Diario.medidas(x) : null, i = ms ? ms.findIndex((m) => m.u === e.u) : -1; if (i >= 0 && x.g) { ms[i].q = e.q; cantidad(e.n, ms, i); } else cantidad(e.n, [e], 0);
+    },
+    /** Añade con un toque; otro toque lo deshace. */
+    rapido(b) {
+      const x = apunte.filas[+b.dataset.v]; if (x.ids) { x.ids.forEach((id) => Datos.set(`diario/${diaApunte()}/${id}`, null)); x.ids = null; } else x.ids = poner(x);
+      b.setAttribute('aria-pressed', !!x.ids); b.textContent = x.ids ? '✓' : '+'; b.setAttribute('aria-label', `${x.ids ? 'Quitar' : 'Añadir'} ${x.n}`); $('#cuenta').innerHTML = cuenta(); pintar();
+    },
+    sumar(b) { const q = b.closest('form').q, m = apunte.ms[q.form.u ? +q.form.u.value : 0], s = m.u === 'g' ? 10 : 0.5, v = Number(q.value) || 0; q.value = Math.max(s, Math.round((v + s * b.dataset.v) * 100) / 100); calcular(); },
+    favorito(b) { const k = 'favorito/' + clave(apunte.n), si = !Datos.get(k), f = b.closest('form'), m = apunte.ms[f.u ? +f.u.value : 0], e = limpiar(Object.assign({}, m, { n: apunte.n, q: Number(f.q.value) || m.q }), 'x'); delete e.c; if (m.g) e.g = m.g; Datos.set(k, si ? e : null); b.setAttribute('aria-pressed', si); },
+    'a-mano'() { cantidad($('#f-buscar').value.trim(), null); },
+    'del-menu'(b) { const f = diaApunte(), x = semanaMenu(contexto(), P.lunes(f))[(P.aFecha(f).getUTCDay() + 6) % 7].find((y) => y.tipo === b.dataset.v), r = x.receta; guardarApunte(limpiar({ c: x.tipo, n: r.nombre, q: 1, u: 'ración', kb: x.kcal, pb: x.prot, hb: r.hid * x.factor, fb: r.grasa * x.factor })); pintar(); avisar('Apuntado'); },
     'de-ayer'(b) { apuntes(P.sumar(diaApunte(), -1)).filter((e) => e.c === b.dataset.v).forEach((e) => guardarApunte(limpiar(e))); pintar(); avisar('Apuntado'); },
-    'editar-apunte'(b) { const e = Datos.get(`diario/${diaApunte()}/${b.dataset.v}`); if (!e) return; apunte = { c: e.c }; const x = Diario.TODO.find((y) => y.n === e.n && !y.receta), ms = x ? Diario.medidas(x) : null, i = ms ? ms.findIndex((m) => m.u === e.u) : -1; if (i >= 0) { ms[i].q = e.q; cantidad(e.n, ms, i, b.dataset.v); } else cantidad(e.n, [e], 0, b.dataset.v); },
+    'editar-apunte'(b) { const v = Datos.get(`diario/${diaApunte()}/${b.dataset.v}`); if (!v) return; const e = Diario.completar(v), x = alimento(e.n), ms = x && x.g ? Diario.medidas(x) : null, i = ms ? ms.findIndex((m) => m.u === e.u) : -1; apunte = { c: e.c }; if (i >= 0) { ms[i].q = e.q; cantidad(e.n, ms, i, b.dataset.v); } else cantidad(e.n, [e], 0, b.dataset.v); },
     'borrar-apunte'() { Datos.set(`diario/${diaApunte()}/${apunte.id}`, null); dlg.close(); pintar(); avisar('Apunte borrado'); },
+    'borrar-propio'(b) { Datos.set('propio/' + b.dataset.v, null); volver(); avisar('Quitado. Lo que ya apuntaste sigue en el diario.'); },
+    'guardar-plato'(b) { apunte = { c: b.dataset.v }; abrir(`<form data-f="plato"><h2>Guardar comida</h2>${campo('n', '¿Cómo la llamas?', `Mi ${nombreToma(b.dataset.v).toLowerCase()}`, 'maxlength="60" required', 'Podrás añadirla entera con un toque desde «Mis comidas».')}<div class="fila"><button class="fuerte">Guardar</button>${CERRAR}</div></form>`); $('#f-n').select(); },
+    'poner-plato'() { poner({ plato: apunte.plato }); pintar(); volver(); avisar('Apuntado'); },
+    'borrar-plato'() { Datos.set('plato/' + apunte.plato.plato, null); volver(); avisar('Comida borrada'); },
+    vaso(b) { const k = 'agua/' + diaApunte(), n = +b.dataset.v; Datos.set(k, Datos.get(k) === n ? n - 1 : n); pintar(); const z = $(`[data-a=vaso][data-v="${n}"]`); if (z) z.focus({ preventScroll: true }); },
     borrar: D.borrar, importar, cerrar: () => dlg.close(),
     animo(b) { const k = 'animo/' + P.hoy(); Datos.set(k, { n: +b.dataset.v }); pintar(); },
     dia(b) { diaMenu = +b.dataset.v; pintar(); },
@@ -362,12 +453,19 @@
   };
   const guardarPerfil = (b) => { if (!b.fechaInicio) b.fechaInicio = P.hoy(); if (b.pesoInicial && b.meta < P.pesoMin(b) && !P.sinDeficit(b, b.pesoInicial)) { avisar(`La meta tiene que ser de ${kg(P.pesoMin(b))} o más.`); $('[name=meta]').focus(); return false; } Datos.set('perfil', b); return true; };
   const F = {
-    nada() { const b = $('#res button'); if (b && $('#f-buscar').value.trim()) b.click(); },
+    nada() { const b = $('#res button'); if (b && apunte.filas.length && $('#f-buscar').value.trim()) b.click(); },
     cantidad(f) {
-      const m = apunte.ms && apunte.ms[f.u ? +f.u.value : 0];
-      guardarApunte(limpiar(m ? { c: apunte.c, n: apunte.n, q: Number(f.q.value), u: m.u, kb: m.kb, pb: m.pb } : { c: apunte.c, n: f.n.value.trim(), q: 1, u: 'ración', kb: f.k && f.k.value !== '' ? Number(f.k.value) : null, pb: 0 }), apunte.id);
-      dlg.close(); pintar(); avisar('Apuntado');
+      const m = apunte.ms && apunte.ms[f.u ? +f.u.value : 0], c = f.toma.value; apunte.c = c;
+      guardarApunte(limpiar(m ? Object.assign({}, m, { c, n: apunte.n, q: Number(f.q.value) }) : { c, n: f.n.value.trim(), q: 1, u: 'ración', kb: f.k && f.k.value !== '' ? Number(f.k.value) : null }), apunte.id);
+      apunte.txt = ''; pintar(); volver(); avisar(apunte.id ? 'Guardado' : 'Apuntado');
     },
+    propio(f) {
+      const n = f.n.value.trim(), v = (k) => (f[k] && f[k].value !== '' ? Number(f[k].value) : null), por = f.por && f.por.value === 'g', k = v('k'), h = v('h'), p = v('p'), g = v('f'), en = 4 * (h || 0) + 4 * (p || 0) + 9 * (g || 0);
+      if (!n) return; if (k != null && en > k * 1.25 + 15) { $('.error', f).textContent = `Los hidratos, la proteína y las grasas suman unas ${nf(en)} kcal, más de las ${nf(k)} que has puesto. Revisa los datos.`; return; }
+      Datos.set('propio/' + clave(n), por ? { n, k, p, h, f: g, g: v('g') || 100, r: 'ración' } : { n, kr: k, pr: p, hr: h, fr: g });
+      const ms = Diario.medidas(alimento(n)); cantidad(n, ms, 0); avisar('Alimento guardado');
+    },
+    plato(f) { const n = f.n.value.trim(); if (!n) return; Datos.set('plato/' + clave(n), { n, es: apuntes(diaApunte()).filter((e) => e.c === apunte.c).map((e) => limpiar(e)) }); dlg.close(); avisar('Guardada en «Mis comidas»'); },
     alta(f) {
       leerForm(f, borrador, [paso]);
       if (paso === 1 && borrador.meta < P.pesoMin(borrador) && !P.sinDeficit(borrador, borrador.pesoInicial)) { $('[name=meta]').focus(); return avisar(`La meta tiene que ser de ${kg(P.pesoMin(borrador))} o más.`); }
@@ -393,9 +491,9 @@
 
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b); });
   document.addEventListener('submit', (e) => { const n = e.target.dataset.f; if (F[n]) { e.preventDefault(); F[n](e.target); } });
-  document.addEventListener('input', (e) => { if (e.target.id === 'f-buscar') $('#res').innerHTML = resultados(e.target.value); if ($('#calc')) { if (e.target.name === 'u') { const m = apunte.ms[+e.target.value]; e.target.form.q.value = m.q; } calcular(); } if (e.target.closest('form') && $('#previo')) previo(); });
+  document.addEventListener('input', (e) => { if (e.target.id === 'f-buscar') refrescar(); if ($('#calc')) { if (e.target.name === 'u') { const m = apunte.ms[+e.target.value]; e.target.form.q.value = m.q; } calcular(); } if (e.target.closest('form') && $('#previo')) previo(); });
   document.addEventListener('change', (e) => {
-    const d = e.target.dataset;
+    const d = e.target.dataset; if (e.target.id === 'f-toma') { apunte.c = e.target.value; if ($('#res')) refrescar(); }
     if (d.h) { const k = 'habitos/' + P.hoy(); Datos.set(k, Object.assign({}, Datos.get(k), { [d.h]: e.target.checked })); }
     if (d.c) { const k = 'compra/' + P.lunes(P.hoy()); Datos.set(k, Object.assign({}, Datos.get(k), { [d.c]: e.target.checked })); e.target.nextElementSibling.classList.toggle('hecho', e.target.checked); }
   });

@@ -56,6 +56,8 @@
     patata: ['Patata', 77, 2, 'Fruta y verdura', 'v', []],
     boniato: ['Boniato', 86, 1.6, 'Fruta y verdura', 'v', []],
   };
+  // Grasa por 100 g; los hidratos salen de restar proteína y grasa a las calorías
+  const GRASA = { avena: 7, panint: 3.3, tortmaiz: 2.9, arroz: 2.8, quinoa: 6, pasta: 2.5, lentejas: 0.4, garbanzos: 2.4, alubias: 0.5, tomatefrito: 0.3, aceite: 98.2, nueces: 65, semillas: 48, humus: 16, chocolate: 48, cocoleche: 6.8, bebsoja: 1.7, yogsoja: 2.3, tofu: 7.5, huevo: 10, yogur: 2, batido: 0.1, qfresco: 13, feta: 22, pollo: 1.9, pavo: 1.5, ternera: 5.5, merluza: 1, salmon: 13, atun: 1, gambas: 0.9, platano: 0.3, manzana: 0.2, frutos: 0.3, naranja: 0.1, aguacate: 14.7, tomate: 0.2, pepino: 0.1, pimiento: 0.3, cebolla: 0.1, zanahoria: 0.2, calabacin: 0.3, berenjena: 0.2, brocoli: 0.4, espinacas: 0.4, champi: 0.3, lechuga: 0.2, judias: 0.2, calabaza: 0.1, patata: 0.1, boniato: 0.1 };
   const R = [
     // desayunos
     ['porridge', 'Gachas de avena con plátano', 'desayuno', 8, { avena: 50, bebsoja: 250, platano: 110, nueces: 10 }, 'Cuece la avena con la bebida de soja 5 minutos, removiendo.|Añade el plátano en rodajas y las nueces.'],
@@ -96,9 +98,10 @@
     ['yogsojafr', 'Yogur de soja con manzana', 'snack', 2, { yogsoja: 150, manzana: 120 }, 'Trocea la manzana, mezcla y añade canela.'],
     ['naransem', 'Naranja con semillas de calabaza', 'snack', 2, { naranja: 180, semillas: 12 }, 'Pela la naranja y acompáñala con las semillas.'],
   ].map(([id, nombre, tipo, min, ing, pasos]) => {
-    const r = { id, nombre, tipo, min, ing, pasos: pasos.split('|'), kcal: 0, prot: 0, origen: new Set(), alerg: new Set() };
+    const r = { id, nombre, tipo, min, ing, pasos: pasos.split('|'), kcal: 0, prot: 0, hid: 0, grasa: 0, origen: new Set(), alerg: new Set() };
     for (const [k, g] of Object.entries(ing)) {
-      r.kcal += I[k][1] * g / 100; r.prot += I[k][2] * g / 100;
+      r.kcal += I[k][1] * g / 100; r.prot += I[k][2] * g / 100; r.grasa += GRASA[k] * g / 100;
+      r.hid += Math.max(0, I[k][1] - 4 * I[k][2] - 9 * GRASA[k]) / 4 * g / 100;
       r.origen.add(I[k][4]); I[k][5].forEach((a) => r.alerg.add(a));
     }
     return r;
@@ -146,5 +149,5 @@
     Object.keys(t).sort((a, b) => I[a][0].localeCompare(I[b][0], 'es')).forEach((k) => { (out[I[k][3]] = out[I[k][3]] || []).push([k, I[k][0], cantidad(k, t[k])]); });
     return out;
   }
-  root.Comida = { I, R, TIPOS, ALERGENOS, aptas, semana, compra, cantidad, barajar };
+  root.Comida = { I, GRASA, R, TIPOS, ALERGENOS, aptas, semana, compra, cantidad, barajar };
 })(window);

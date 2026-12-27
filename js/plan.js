@@ -103,5 +103,13 @@
     return Math.round(1.3 * Math.min(kg, 27 * Math.pow(p.altura / 100, 2)) / 5) * 5;
   }
 
-  root.Plan = { hoy, sumar, dias, lunes, aFecha, edad, imc, pesoMin, basal, gasto, sinDeficit, deficitMax, simular, calcular, tendencia, ritmoReal, proteina, SUELO, KCAL_KG };
+  /** Reparto orientativo del día en gramos: grasa el 30 % de las calorías e hidratos el resto. null sin dato de proteína. */
+  function macros(kcal, prot) {
+    if (!prot) return null;
+    const f = 0.3 * kcal / 9; return { p: prot, f: Math.round(f / 5) * 5, h: Math.round((kcal - 4 * prot - 9 * f) / 20) * 5 };
+  }
+  /** Vasos de 250 ml al día (EFSA: 2 l mujeres y 2,5 l hombres en total, de los que un 20 % viene de la comida). null si puede haber límite de líquidos. */
+  const vasos = (p) => (p.salud && (p.salud.rinon || p.salud.corazon) ? null : { m: 6, h: 8 }[p.sexo] || 7);
+
+  root.Plan = { hoy, sumar, dias, lunes, aFecha, edad, imc, pesoMin, basal, gasto, sinDeficit, deficitMax, simular, calcular, tendencia, ritmoReal, proteina, macros, vasos, SUELO, KCAL_KG };
 })(window);

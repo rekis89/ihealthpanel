@@ -97,6 +97,9 @@ svg.graf { width: 100%; height: auto; display: block; } .graf text { font: 12px 
 .izq { display: grid; justify-content: start; justify-items: start; min-width: 0; color: var(--tinta); gap: 0; } .izq span { font-weight: 400; }
 .vasos { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: .2rem; } .vasos button { background: none; padding: .2rem 0; min-width: 0; } .vasos svg { width: 32px; } .vasos path { fill: none; stroke: #7c8f86; stroke-width: 1.7; stroke-linejoin: round; } .vasos .ag { stroke: none; } .vasos [aria-pressed=true] path { stroke: var(--agua); } .vasos [aria-pressed=true] .ag { fill: var(--agua); }
 
+/* Ritmo */
+.ritmos { display: grid; gap: .5rem; } .ritmos button { display: grid; gap: .1rem; justify-items: start; text-align: left; border-radius: 20px; padding: .8rem 1.1rem; height: auto; white-space: normal; } .ritmos span { font-weight: 400; }
+
 /* Platos y raciones */
 .racs { display: flex; flex-wrap: wrap; gap: .35rem; margin: .35rem 0; } .rac { font-size: .8rem; font-weight: 600; border-radius: 99px; padding: .2rem .65rem; background: var(--hueco); white-space: nowrap; } .rac.H { background: var(--t-des); color: var(--c-des); } .rac.P { background: var(--t-sna); color: var(--c-sna); } .rac.G { background: var(--t-cen); color: var(--c-cen); } .rac.L { background: var(--t-med); color: var(--c-med); } .rac:is(.F, .V) { background: var(--t-com); color: var(--c-com); }
 .aviso { background: var(--t); } .aviso .ficha { background: var(--hoja); } .filtros { flex-wrap: nowrap; overflow-x: auto; margin: 0 -1.25rem; padding: 3px 1.25rem; scrollbar-width: none; } .filtros button { flex: none; } .filtros [aria-pressed=true] { background: var(--boton); color: var(--sobre); }

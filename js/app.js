@@ -68,7 +68,7 @@
       ${campo('nacimiento', 'Año de nacimiento', b.nacimiento, `type="number" inputmode="numeric" min="1920" max="${new Date().getFullYear() - 14}" required`)}
       ${selec('sexo', 'Sexo para el cálculo', b.sexo || 'n', [['n', 'Prefiero no indicarlo'], ['m', 'Mujer'], ['h', 'Hombre']])}
       ${campo('altura', 'Altura (cm)', b.altura, 'type="number" inputmode="numeric" min="130" max="220" required')}
-      ${selec('actividad', 'Tu día a día', b.actividad || 'sed', [['sed', 'Casi siempre sentado'], ['lig', 'Camino un poco cada día'], ['mod', 'De pie o en movimiento'], ['alt', 'Trabajo físico intenso']])}</div>
+      ${selec('actividad', 'Tu día a día, sin contar el deporte', b.actividad || 'sed', [['sed', 'Casi siempre sentado'], ['lig', 'Camino un poco cada día'], ['mod', 'De pie o en movimiento'], ['alt', 'Trabajo físico intenso']])}</div>
       ${checks('salud', '¿Te afecta algo de esto?', [['embarazo', 'Embarazo o lactancia'], ['tca', 'Trastorno alimentario, ahora o antes'], ['corazon', 'Corazón o tensión alta'], ['diabetes', 'Diabetes con medicación'], ['rinon', 'Enfermedad renal']], Object.keys(b.salud || {}).filter((k) => b.salud[k]), 'Sirve para no proponerte nada que pueda perjudicarte.')}
       <div class="chips"><label><input type="checkbox" name="vistoBueno"${b.vistoBueno ? ' checked' : ''}>Mi médico me ha dado el visto bueno para hacer ejercicio</label></div>`],
     ['Tu meta', (b) => `<div class="rejilla">${campo('pesoInicial', b.fechaInicio ? 'Peso al empezar (kg)' : 'Peso actual (kg)', b.pesoInicial, 'type="number" inputmode="decimal" step="0.1" min="35" max="300" required')}
@@ -164,7 +164,7 @@
     if (c.rapido) out.push('Bajas más de un 1 % de tu peso por semana. Come algo más y, si te encuentras mal, consulta a tu médico.');
     if (plan.modo === 'mantener') out.push('Has llegado a tu meta. Ahora el objetivo es mantenerte: come según tu gasto y conserva los hábitos.');
     if (plan.modo === 'lejos') out.push('A un ritmo seguro esta meta queda a más de cuatro años. Pon una meta intermedia en Ajustes.');
-    if (plan.modo === 'bajar') out.push(plan.llega ? `Vas a tiempo para el ${larga(p.fechaMeta)}.` : `Para el ${larga(p.fechaMeta)} habría que ir demasiado rápido. A un ritmo seguro llegarías el ${larga(plan.fechaReal)}.`);
+    if (plan.modo === 'bajar') out.push(plan.llega ? `Vas a tiempo para el ${larga(p.fechaMeta)}.${P.dias(plan.fechaReal, p.fechaMeta) > 7 ? ` A este ritmo llegarías antes, hacia el ${larga(plan.fechaReal)}.` : ''}` : `Para el ${larga(p.fechaMeta)} habría que ir demasiado rápido. A un ritmo seguro llegarías el ${larga(plan.fechaReal)}.`);
     if (ritmo !== null && plan.modo === 'bajar') out.push(ritmo < -0.05 ? `Tu ritmo real de las últimas semanas es de ${nf(-ritmo, 2)} kg por semana.` : 'En las últimas semanas tu peso está estable. Si llevas más de tres así, mira «La báscula no baja» en Coach.');
     return out;
   }
@@ -177,8 +177,14 @@
       <section class="hoja"><h2>Tus números</h2><dl class="datos"><div><dt>Comer al día</dt><dd>${nf(c.kcal)} <small>kcal</small></dd></div><div><dt>Gasto estimado</dt><dd>${nf(Math.round(plan.gasto / 50) * 50)} <small>kcal</small></dd></div>${c.prot ? `<div><dt>Proteína</dt><dd>${c.prot} <small>g</small></dd></div>` : ''}<div><dt>IMC</dt><dd>${nf(plan.imc, 1)}</dd></div></dl>
       <details><summary>Cómo se calcula</summary><p>El gasto sale de la fórmula de Mifflin-St Jeor y tu actividad diaria. Es una estimación: tu gasto real puede variar bastante. El plan nunca baja de ${nf(P.SUELO[p.sexo])} kcal, ni recorta más de un 25 % de tu gasto, ni pasa del 0,75 % de tu peso por semana. Se recalcula con cada pesaje.</p></details>
       ${(p.salud || {}).diabetes ? '<p class="nota">Con medicación para la diabetes, comer menos o moverte más puede provocar bajadas de azúcar. Revisa la dosis con tu médico antes de empezar.</p>' : ''}${(p.salud || {}).rinon ? '<p class="nota">Con enfermedad renal, la proteína la debe fijar tu médico o dietista. Los menús de iHealthPanel no están adaptados a ella.</p>' : ''}</section>
-      ${tarjetaDieta(c)}${logros(c)}<section class="hoja"><details><summary>Pesajes guardados (${c.ps.length})</summary><ul class="lista">${c.ps.slice().reverse().slice(0, 60).map((x) => `<li class="fila sep"><span>${fecha(x.f)}</span><span class="fila"><b>${kg(x.kg)}</b><button class="enlace" data-a="borrar-peso" data-v="${x.f}" aria-label="Borrar el pesaje del ${fecha(x.f)}">Borrar</button></span></li>`).join('')}</ul></details></section>`;
+      ${tarjetaRitmo(c)}${tarjetaDieta(c)}${logros(c)}<section class="hoja"><details><summary>Pesajes guardados (${c.ps.length})</summary><ul class="lista">${c.ps.slice().reverse().slice(0, 60).map((x) => `<li class="fila sep"><span>${fecha(x.f)}</span><span class="fila"><b>${kg(x.kg)}</b><button class="enlace" data-a="borrar-peso" data-v="${x.f}" aria-label="Borrar el pesaje del ${fecha(x.f)}">Borrar</button></span></li>`).join('')}</ul></details></section>`;
   };
+  function tarjetaRitmo(c) {
+    if (c.plan.modo !== 'bajar') return '';
+    const r50 = (x) => Math.round(x / 50) * 50, ops = [['fecha', 'Suave, justo para mi fecha'], ['medio', 'Constante'], ['rapido', 'Lo más rápido seguro']].map(([k, n]) => ({ k, n, r: P.calcular(Object.assign({}, c.p, { ritmo: k }), c.actual, c.hoy) })), min = r50(ops[2].r.kcal), act = c.p.ritmo in P.RITMO ? c.p.ritmo : 'medio';
+    return `<section class="hoja"><h2>Ritmo de bajada</h2>${r50(ops[0].r.kcal) === min ? `<p>Comes ${nf(min)} kcal, lo más bajo que te propongo. Tu fecha ya pide ir al máximo seguro.</p>` : `<div class="ritmos">${ops.map((o) => `<button data-a="ritmo" data-v="${o.k}" aria-pressed="${o.k === act}"><b>${o.n}</b><span>${nf(r50(o.r.kcal))} kcal · unos ${nf(o.r.ritmo, 2)} kg por semana</span><span class="peq">Llegarías el ${fecha(o.r.fechaReal, { month: 'short', year: 'numeric' })}</span></button>`).join('')}</div>`}
+      <p class="suave">El deporte no te suma calorías para comer. Cuento tu día a día como «${{ sed: 'casi siempre sentado', lig: 'camino un poco cada día', mod: 'de pie o en movimiento', alt: 'trabajo físico intenso' }[c.p.actividad]}».${c.p.actividad === 'sed' ? '' : ' Si lo elegiste por el deporte, <a class="enlace" href="#ajustes">cámbialo en Ajustes</a> y bajarán las calorías.'}</p></section>`;
+  }
   const cuanto = (n) => ({ 0.25: '¼', 0.75: '¾', 1.25: '1¼', 0.5: '½', 1.5: '1½', 2.5: '2½', 3.5: '3½', 4.5: '4½' }[n] || (Math.abs(n - 1 / 3) < 0.01 ? '⅓' : nf(n, n % 1 ? 1 : 0)));
   const chipsRac = (r, solo) => Object.entries(Casa.GRUPOS).filter(([g]) => r[g] >= 0.25 && (g !== 'V' || solo)).map(([g, [n]]) => `<span class="rac ${g}">${g === 'V' ? 'verdura libre' : `${cuanto(solo ? r[g] : Math.round(r[g] * 2) / 2 || 0.5)} ${n}`}</span>`).join('');
   function tarjetaDieta(c) {
@@ -535,6 +541,7 @@
     'poner-plato'() { conCafe(apunte.c, () => poner({ plato: apunte.plato })); pintar(); volver(); avisar('Apuntado'); },
     'borrar-plato'() { Datos.set('plato/' + apunte.plato.plato, null); volver(); avisar('Comida borrada'); },
     vaso(b) { const k = 'agua/' + diaApunte(), n = +b.dataset.v; Datos.set(k, Datos.get(k) === n ? n - 1 : n); pintar(); const z = $(`[data-a=vaso][data-v="${n}"]`); if (z) z.focus({ preventScroll: true }); },
+    ritmo(b) { cambiarPerfil({ ritmo: b.dataset.v }); pintar(true); avisar('Ritmo cambiado'); },
     'modo-menu'(b) { cambiarPerfil({ raciones: b.dataset.v === 'si' }); pintar(true); avisar('Menú cambiado'); },
     contar(b) { const l = casaLista(); if (b.dataset.v) return abrirEd(l.find((x) => x.id === b.dataset.v)); const q = porContar().map((x) => x.id); if (q.length) abrirEd(l.find((x) => x.id === q[0]), q); },
     'plato-nuevo'(b) { abrirEd({ t: b.dataset.v || filtro.t }); $('#f-n').focus(); }, 'saltar-plato': () => siguiente(),

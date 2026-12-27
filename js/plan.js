@@ -4,6 +4,8 @@
   const KCAL_KG = 7700;
   const ACTIVIDAD = { sed: 1.2, lig: 1.375, mod: 1.55, alt: 1.725 };
   const SUELO = { h: 1500, m: 1200, n: 1350 };   // nunca se propone comer menos
+  /** Parte del déficit máximo que se usa como poco, aunque la fecha meta permita ir más despacio. */
+  const RITMO = { fecha: 0, medio: 0.75, rapido: 1 };
   const IMC_MIN = 18.5;
   const DIA = 86400000;
 
@@ -69,6 +71,7 @@
         if (c) { b = m; curva = c; } else a = m;
       }
       frac = b;
+      const min = RITMO[p.ritmo] === undefined ? RITMO.medio : RITMO[p.ritmo], c = min > frac && simular(p, kg, meta, min); if (c) { frac = min; curva = c; }
     }
     const deficit = frac * deficitMax(p, kg);
     return Object.assign(base, {
@@ -111,5 +114,5 @@
   /** Vasos de 250 ml al día (EFSA: 2 l mujeres y 2,5 l hombres en total, de los que un 20 % viene de la comida). null si puede haber límite de líquidos. */
   const vasos = (p) => (p.salud && (p.salud.rinon || p.salud.corazon) ? null : { m: 6, h: 8 }[p.sexo] || 7);
 
-  root.Plan = { hoy, sumar, dias, lunes, aFecha, edad, imc, pesoMin, basal, gasto, sinDeficit, deficitMax, simular, calcular, tendencia, ritmoReal, proteina, macros, vasos, SUELO, KCAL_KG };
+  root.Plan = { RITMO, hoy, sumar, dias, lunes, aFecha, edad, imc, pesoMin, basal, gasto, sinDeficit, deficitMax, simular, calcular, tendencia, ritmoReal, proteina, macros, vasos, SUELO, KCAL_KG };
 })(window);

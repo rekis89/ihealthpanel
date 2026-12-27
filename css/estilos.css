@@ -86,3 +86,10 @@ dialog.sesion.pausa { background: #0d1433; } dialog.sesion button:not(.fuerte) {
 .ejer { display: grid; gap: .6rem; } @media (min-width: 760px) { .ejer { grid-template-columns: 22rem 1fr; gap: 1.5rem; align-items: center; } }
 .sesion .fig { max-height: 34dvh; } .sesion .fig .c, .sesion .fig .t { stroke: #fff; } .sesion .fig .k, .sesion .fig .f { fill: #fff; } .sesion .fig .l { stroke: #fff; opacity: .5; } .sesion .fig .o { stroke: var(--dorsal); } .sesion .fig .o .s { stroke: #ffffff66; }
 .sesion .vinetas figure { background: none; } .sesion .vinetas figcaption { color: #fff; } .sesion a { color: #fff; } .sesion .reloj { font-size: clamp(4.5rem, 22vw, 8rem); }
+
+/* Diario de comidas */
+.sub a { flex: 1; color: var(--tinta); } .sub [aria-current] { background: var(--tenue); border-color: var(--acento); }
+.barrita { height: 12px; border-radius: 6px; background: var(--raya); overflow: hidden; } .barrita i { display: block; height: 100%; background: var(--acento); }
+.toma { display: grid; gap: .5rem; border-top: 1px solid var(--raya); padding-top: 1rem; } .toma .lista > li { flex-wrap: nowrap; } .toma .enlace { text-align: left; } .toma .num { white-space: nowrap; }
+.izq { display: grid; justify-items: start; text-decoration: none; color: var(--tinta); gap: 0; } .izq span { font-weight: 400; }
+.opcion { width: 100%; border: 0; padding: .4rem 0; display: grid; justify-content: stretch; justify-items: start; text-align: left; } #res { max-height: 42dvh; overflow: auto; } #res > li { padding: .3rem 0; }

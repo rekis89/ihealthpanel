@@ -5,7 +5,7 @@
 'use strict';
 
 const CACHE = 'ihealthpanel-app';
-const FILES = ['./', 'css/estilos.css', 'js/plan.js', 'js/recetas.js', 'js/ejercicios.js', 'js/dibujos.js', 'js/coach.js', 'js/boveda.js', 'js/app.js',
+const FILES = ['./', 'css/estilos.css', 'js/plan.js', 'js/recetas.js', 'js/diario.js', 'js/ejercicios.js', 'js/dibujos.js', 'js/coach.js', 'js/boveda.js', 'js/app.js',
   'manifest.webmanifest', 'icons/icon-192.png'];
 const base = new URL('./', self.location).href;
 const known = new Set(FILES.map((f) => new URL(f, base).href));

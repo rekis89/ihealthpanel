@@ -10,7 +10,7 @@
   /* ---- almacén ---- */
   const limpio = (o) => {
     const out = {};
-    if (o && typeof o === 'object') for (const [k, e] of Object.entries(o)) if (/^[a-z]+(\/\d{4}-\d{2}-\d{2})?$/.test(k) && e && typeof e.t === 'number' && 'v' in e) out[k] = { v: e.v, t: e.t };
+    if (o && typeof o === 'object') for (const [k, e] of Object.entries(o)) if (/^[a-z]+(\/\d{4}-\d{2}-\d{2}(\/[a-z0-9]+)?)?$/.test(k) && e && typeof e.t === 'number' && 'v' in e) out[k] = { v: e.v, t: e.t };
     return out;
   };
   let datos = {};

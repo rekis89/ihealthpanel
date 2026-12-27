@@ -14,7 +14,7 @@ Entra en http://localhost:8771. En `tests.html` están las pruebas de los cálcu
 ## Publicarla gratis en GitHub Pages
 
 1. Crea un repositorio **público**, por ejemplo `ihealthpanel`, y sube todo el contenido de esta carpeta.
-2. Settings → Pages → Deploy from a branch → `main` / `(root)` → Save.
+2. Sube el código también a la rama `gh-pages`: `git push origin main main:gh-pages`. GitHub Pages publica esa rama.
 3. Estará en `https://TU-USUARIO.github.io/ihealthpanel/`.
 
 ## Ver tus datos en cualquier navegador

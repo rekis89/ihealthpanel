@@ -1,5 +1,5 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><title>Pruebas de iHealthPanel</title><body><pre id="o"></pre>
-<script src="js/plan.js"></script><script src="js/recetas.js"></script><script src="js/diario.js"></script><script src="js/ejercicios.js"></script><script src="js/dibujos.js"></script><script>
+<script src="js/plan.js"></script><script src="js/recetas.js"></script><script src="js/diario.js"></script><script src="js/platos.js"></script><script src="js/ejercicios.js"></script><script src="js/dibujos.js"></script><script>
 const o=[];let mal=0;const ok=(n,c,x)=>{if(!c)mal++;o.push((c?'ok    ':'FALLA ')+n+(x!==undefined?'  '+x:''));};
 const b={nacimiento:new Date().getFullYear()-40,sexo:'h',altura:178,actividad:'sed',meta:80,fechaMeta:'2027-12-01',salud:{}},d='2027-01-01';
 ok('Mifflin 95 kg',Plan.basal(b,95)===950+1112.5-200+5);
@@ -35,5 +35,15 @@ ok('medidas por ración y por gramos',(m=>m[0].q===1&&Math.abs(m[0].kb-m[1].kb*m
 ok('apunte antiguo se completa',(e=>Math.abs(e.kb*e.q-4*e.pb*e.q-4*e.hb*e.q-9*e.fb*e.q)<3)(Diario.completar({c:'cena',n:'Tofu',q:1,u:'ración',kb:150,pb:16.2})));
 ok('reparto del día suma las calorías',[1200,1600,2000,2600].every(k=>(m=>Math.abs(4*m.p+4*m.h+9*m.f-k)<=45&&m.h>=100)(Plan.macros(k,100)))&&Plan.macros(1800,null)===null);
 ok('vasos: sin objetivo con riñón o corazón',Plan.vasos({sexo:'m'})===6&&Plan.vasos({sexo:'h'})===8&&Plan.vasos({sexo:'n'})===7&&Plan.vasos({sexo:'h',salud:{corazon:true}})===null);
+const casa=Casa.platos([]),cosas=Object.keys(Comida.I),malI=cosas.filter(k=>{const[,c,p]=Comida.I[k],f=Comida.GRASA[k];return f===undefined||4*p+9*f>c*1.05+4||!Comida.I[k][3];});
+ok('ingredientes coherentes',!malI.length,cosas.length+' '+malI.join());ok('platos con ingredientes conocidos',casa.every(x=>x.t&&Object.keys(x.ing).length&&Object.keys(x.ing).every(k=>Comida.I[k])),casa.length);ok('raciones con ingredientes conocidos',Object.keys(Casa.RAC).every(k=>Comida.I[k]));
+ok('la dieta suma lo esperado',Casa.DIA.k>1600&&Casa.DIA.k<1850&&Math.abs(4*Casa.DIA.p+4*Casa.DIA.h+9*Casa.DIA.f-Casa.DIA.k)<30,Math.round(Casa.DIA.k)+' kcal');
+const cae=[];for(const x of casa)for(const[t,l]of Object.entries(Casa.LETRA))if(x.t.includes(l)&&x.b!=='x'&&x.id!=='tostadasalmon'){const a=Casa.ajustar(x.ing,t),m=Casa.DIETA[t];for(const g of['H','P','L','F'])if(m[g]&&Math.abs(a.rac[g]-m[g])>.55)cae.push(x.id+' '+t+' '+g+a.rac[g].toFixed(1));}
+ok('cada plato completado cumple sus raciones',!cae.length,cae.join(', '));
+let rep=0,vacio=0,fest=0,kk=[];for(let w=0;w<30;w++){const s=Casa.semana({},Plan.sumar('2027-01-04',w*7),{},casa),ids=s.flatMap(d=>d.filter(x=>/comida|cena/.test(x.tipo)).map(x=>x.id));if(new Set(ids).size!==14)rep++;s.forEach((d,i)=>{if(d.length!==5||d.some(x=>!x.n))vacio++;kk.push(d.reduce((a,x)=>a+x.kcal,0));d.forEach(x=>{const b=casa.find(y=>y.id===x.id).b;if(b==='x'&&!(x.tipo==='cena'&&(i===4||i===5)))fest++;});});}
+ok('30 semanas sin repetir ni huecos, caprichos solo viernes y sábado',!rep&&!vacio&&!fest,[rep,vacio,fest]);ok('días entre 1450 y 2150 kcal',Math.min(...kk)>1450&&Math.max(...kk)<2150,Math.round(Math.min(...kk))+'-'+Math.round(Math.max(...kk)));
+const mio=Casa.platos([['x1',{n:'Tostada mía',t:'d',ing:{pan:70,aguacate:60,salmonah:50},ok:true}],['alubias',{no:true}]]);ok('un desayuno nuevo entra en el menú y uno quitado no',Casa.semana({},'2027-01-04',{},mio).slice(0,2).some(d=>d[0].id==='x1')&&!Casa.semana({},'2027-01-04',{},mio).flat().some(x=>x.id==='alubias')&&Casa.semana({},'2027-01-04',{'2-cena':'x1'},mio)[2][4].id==='x1');
+ok('no se activa si no conviene',!Casa.activa({salud:{rinon:true}})&&!Casa.activa({},'embarazo')&&!Casa.activa({dieta:'vega'})&&Casa.activa({}));
+ok('alergias respetadas',Casa.semana({alergias:['pescado','marisco']},'2027-01-04',{},casa).flat().every(x=>!x.n||[...Object.keys(x.ing),...Object.keys(x.con)].every(k=>!Comida.I[k][5].some(a=>a==='pescado'||a==='marisco'))));
 document.title=mal?mal+' fallos':'Todo bien';document.getElementById('o').textContent=o.join('\n')+'\n\n'+document.title;
 </script></body></html>

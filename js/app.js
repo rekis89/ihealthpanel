@@ -14,10 +14,10 @@
   const SECCIONES = [['hoy', 'Hoy', 'M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15V15H9v5.5H5.5A1.5 1.5 0 0 1 4 19z'], ['plan', 'Plan', 'M4 5v13.5A1.5 1.5 0 0 0 5.5 20H20M8 15l3.5-4 3 2.5L20 7'], ['comer', 'Comer', 'M7 3.5V20.5M4 3.5V8a3 3 0 0 0 6 0V3.5M17 20.5V13M17 13c-2 0-3-1.8-3-4.5s1.2-5 3-5z'], ['entrenar', 'Entrenar', 'M8 12h8M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5'], ['coach', 'Coach', 'M12 20s-8-4.7-8-10.5A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.5C20 15.3 12 20 12 20z']];
   const AJUSTE = icono('M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8v4.4M9 14.8v4.4');
   const ficha = (e, c) => `<span class="ficha ${c || ''}" aria-hidden="true">${e}</span>`;
-  const TOMA_E = { desayuno: '🥐', comida: '🥗', snack: '🍎', cena: '🍲' };
+  const TOMA_E = { desayuno: '🥐', media: '🥪', comida: '🥗', snack: '🍎', cena: '🍲' };
   const AYUDA = `<p><strong>Si estás pensando en hacerte daño, llama al 024</strong> (España, gratuito, 24 horas). En una emergencia, al 112.</p><p>Si te das atracones, vomitas, ayunas para compensar o la comida ocupa casi todos tus pensamientos, habla con tu médico de cabecera. Tiene tratamiento, y pedir ayuda pronto lo hace más fácil.</p>`;
 
-  let borrador = null, paso = 0, diaMenu = null, diaDiario = null, apunte = null, acceso = null, variante = 0;
+  let borrador = null, paso = 0, diaMenu = null, diaDiario = null, apunte = null, ed = null, filtro = { t: '', b: '' }, acceso = null, variante = 0;
   const vista = $('#vista'), dlg = $('#dlg');
   const perfil = () => Datos.get('perfil');
   const avisar = (t) => { const a = $('#aviso'); a.textContent = t; clearTimeout(avisar.t); avisar.t = setTimeout(() => { a.textContent = ''; }, 4500); };
@@ -31,10 +31,12 @@
     const act = new Set([...entrenos.map((x) => x[0]), ...Datos.lista('habitos').filter((x) => Object.values(x[1]).filter(Boolean).length >= 2).map((x) => x[0])]);
     const fs = [...act].sort(), ult = fs.filter((f) => f < hoy).pop();
     const dow = (P.aFecha(hoy).getUTCDay() + 6) % 7, diasE = Entreno.DIAS[p.diasEntreno || 3], ritmo = P.ritmoReal(ps, hoy);
-    const an = Datos.get('animo/' + hoy);
+    const an = Datos.get('animo/' + hoy), rac = Casa.activa(p, plan.motivo), r50 = (x) => Math.round(x / 50) * 50, dieta = r50(Casa.DIA.k);
+    // Con la dieta por raciones manda su total, salvo que para esta persona sea menos de lo prudente
+    const kcal = rac ? Math.max(dieta, r50(plan.modo === 'mantener' ? plan.kcal : plan.gasto - P.deficitMax(p, actual))) : r50(plan.kcal), prot = rac ? Math.round(Casa.DIA.p / 5) * 5 : P.proteina(p, actual);
     return {
       p, hoy, ps, ten, actual, plan, entrenos, act, dow, ritmo, numeros: !p.sinNumeros && !(p.salud || {}).tca,
-      kcal: Math.round(plan.kcal / 50) * 50, prot: P.proteina(p, actual),
+      rac, dieta, kcal, prot, macros: rac && kcal === dieta ? { p: prot, h: Math.round(Casa.DIA.h / 5) * 5, f: Math.round(Casa.DIA.f / 5) * 5 } : P.macros(kcal, prot),
       nombre: p.nombre, porque: p.porque, animo: an && an.n, entrenadoHoy: !!Datos.get('entreno/' + hoy), tocaEntreno: diasE.includes(dow),
       rapido: ritmo !== null && P.dias(p.fechaInicio, hoy) > 14 && -ritmo > actual * 0.01,
       activos: fs.filter((f) => P.dias(f, hoy) < 28 && f <= hoy).length, ausente: ult ? P.dias(ult, hoy) : 0,
@@ -49,7 +51,10 @@
     return null;
   }
   const claveSesion = (c) => { const i = Entreno.DIAS[c.p.diasEntreno || 3].indexOf(c.dow); return `${Math.floor(P.aFecha(c.hoy) / 86400000 / 28)}-${Math.max(0, i) % 2}-${variante}`; };
-  const semanaMenu = (c, l) => Comida.semana(c.p, c.plan.kcal, l, (Datos.get('menu/' + l) || {}));
+  const casaLista = () => Casa.platos(Datos.lista('casa'));
+  /** Los dos menús con la misma forma: { tipo, nombre, id, n, ing, con, kcal, prot, hid, grasa } */
+  const semanaMenu = (c, l) => { const cam = Datos.get('menu/' + l) || {}; return c.rac ? Casa.semana(c.p, l, cam, casaLista()) : Comida.semana(c.p, c.plan.kcal, l, cam).map((d) => d.map((x) => { const r = x.receta, f = x.factor; return r ? { tipo: x.tipo, nombre: x.nombre, id: r.id, n: r.nombre, min: r.min, pasos: r.pasos, ing: Object.fromEntries(Object.entries(r.ing).map(([k, g]) => [k, g * f])), con: {}, solo: { k: x.kcal, p: x.prot, h: r.hid * f, f: r.grasa * f }, kcal: x.kcal, prot: x.prot } : { tipo: x.tipo, nombre: x.nombre }; })); };
+  const lasCosas = (ing) => Object.entries(ing).map(([k, g]) => `${Comida.I[k][0].toLowerCase()} ${Comida.cantidad(k, g).replace(/\.$/, '')}`).join(', ');
 
   /* ---------- formularios del perfil ---------- */
   const op = (v, l, s) => `<option value="${v}"${String(v) === String(s) ? ' selected' : ''}>${l}</option>`;
@@ -75,7 +80,7 @@
       <div class="rejilla">${selec('nivel', 'Experiencia', b.nivel || 1, [[1, 'Empiezo de cero'], [2, 'Entreno a veces'], [3, 'Entreno a menudo']])}
       ${selec('diasEntreno', 'Días por semana', b.diasEntreno || 3, [[2, '2 días'], [3, '3 días'], [4, '4 días'], [5, '5 días']])}
       ${selec('minutos', 'Tiempo por sesión', b.minutos || 25, [[15, '15 minutos'], [25, '25 minutos'], [35, '35 minutos'], [45, '45 minutos']])}</div>`],
-    ['Tu comida', (b) => `<div class="rejilla">${selec('dieta', '¿Cómo comes?', b.dieta || 'todo', [['todo', 'De todo'], ['pesc', 'Sin carne, con pescado'], ['vege', 'Vegetariana'], ['vega', 'Vegana']])}
+    ['Tu comida', (b) => `<div class="rejilla">${selec('raciones', '¿Qué menú prefieres?', b.raciones === false ? 'no' : 'si', [['si', 'Platos de casa, dieta por raciones'], ['no', 'Recetas, según mis calorías']])}${selec('dieta', '¿Cómo comes?', b.dieta || 'todo', [['todo', 'De todo'], ['pesc', 'Sin carne, con pescado'], ['vege', 'Vegetariana'], ['vega', 'Vegana']])}
       ${campo('personas', 'Personas para la compra', b.personas || 1, 'type="number" inputmode="numeric" min="1" max="8" required')}</div>
       ${checks('alergias', 'Quitar de los menús', Comida.ALERGENOS.map((a) => [a, a === 'frutos' ? 'Frutos secos' : a[0].toUpperCase() + a.slice(1)]), b.alergias || [], 'Si tienes alergia, comprueba siempre las etiquetas: puede haber trazas.')}
       <div class="chips"><label><input type="checkbox" name="sinNumeros"${b.sinNumeros ? ' checked' : ''}>Prefiero no ver calorías ni peso</label></div>`],
@@ -85,7 +90,7 @@
     if (cuales.includes(0)) Object.assign(b, { nombre: d.get('nombre').trim(), nacimiento: num('nacimiento'), sexo: d.get('sexo'), altura: num('altura'), actividad: d.get('actividad'), vistoBueno: d.has('vistoBueno'), salud: Object.fromEntries(d.getAll('salud').map((k) => [k, true])) });
     if (cuales.includes(1)) Object.assign(b, { pesoInicial: num('pesoInicial'), meta: num('meta'), fechaMeta: d.get('fechaMeta'), porque: d.get('porque').trim() });
     if (cuales.includes(2)) Object.assign(b, { dolores: Object.fromEntries(Object.keys(Entreno.ZONAS).map((z) => [z, num('dolor-' + z)]).filter((x) => x[1])), equipo: d.getAll('equipo'), nivel: num('nivel'), diasEntreno: num('diasEntreno'), minutos: num('minutos') });
-    if (cuales.includes(3)) Object.assign(b, { dieta: d.get('dieta'), personas: num('personas'), alergias: d.getAll('alergias'), sinNumeros: d.has('sinNumeros') });
+    if (cuales.includes(3)) Object.assign(b, { raciones: d.get('raciones') !== 'no', dieta: d.get('dieta'), personas: num('personas'), alergias: d.getAll('alergias'), sinNumeros: d.has('sinNumeros') });
     return b;
   }
   const TXT_MOTIVO = {
@@ -121,6 +126,7 @@
   V.alta = () => `<section class="hoja"><p class="suave">Paso ${paso + 1} de ${PASOS.length}</p><h1>${PASOS[paso][0]}</h1><form data-f="alta" style="display:grid;gap:1.4rem">${PASOS[paso][1](borrador)}
       <div class="fila"><button type="button" data-a="atras">Atrás</button><button class="fuerte">${paso < PASOS.length - 1 ? 'Continuar' : 'Ver mi plan'}</button></div></form></section>`;
 
+  const enOrden = (xs) => TOMAS.map(([k]) => xs.find((x) => x.tipo === k)).filter(Boolean);
   const marca = (n, v, pct, pie, m) => `<div><p>${n}</p><p class="num">${v}</p><div class="barrita"><i style="width:${Math.min(100, Math.max(4, pct))}%${m ? `;--m:${m}` : ''}"></i></div><small>${pie}</small></div>`;
   V.hoy = (c) => {
     const { p, plan } = c, [t, s] = Coach.mensaje(c), h = Datos.get('habitos/' + c.hoy) || {}, an = Datos.get('animo/' + c.hoy) || {}, hoyPeso = Datos.get('peso/' + c.hoy);
@@ -129,7 +135,7 @@
     return `<section class="pista"><p>${hora < 13 ? 'Buenos días' : hora < 21 ? 'Buenas tardes' : 'Buenas noches'}${p.nombre ? `, ${esc(p.nombre)}` : ''} · ${fecha(c.hoy, { weekday: 'long', month: undefined })}</p><h1>${esc(t)}</h1><p>${esc(s)}</p>
       <div class="macros" style="margin-top:.8rem">${conMeta ? marca('Peso', kg(c.actual), 100 * (p.pesoInicial - c.actual) / Math.max(0.1, p.pesoInicial - p.meta), `Meta ${kg(p.meta)}`) + marca('Fecha meta', faltan > 0 ? `${faltan} días` : 'Cumplida', 100 * van / Math.max(1, total), fecha(p.fechaMeta, { month: 'short' }), '#ff9a80') : ''}${marca('Constancia', `${c.activos} de 28`, 100 * c.activos / 28, 'días activos', '#c3b5ff')}</div></section>
       <div class="dos"><div class="col"><section class="hoja"><div class="fila sep junto"><h2>Comidas</h2><a class="enlace" href="#diario">Ver diario</a></div>${!c.numeros ? '' : dia.length ? barra(c, Diario.total(dia)) : `<p><span class="num grande">${nf(c.kcal)}</span> kcal orientativas${c.prot ? ` y unos ${c.prot} g de proteína` : ''}</p>`}<button class="fuerte" data-a="anotar">Apuntar lo que como</button>
-        <div class="fila sep junto"><h3>Menú de hoy</h3><a class="enlace" href="#comer">Ver recetas</a></div><ul class="lista">${TOMAS.map(([k]) => comidas.find((x) => x.tipo === k)).map((x) => `<li class="fila junto ${x.tipo}">${ficha(x.receta ? Diario.emoji(x.receta.nombre) : TOMA_E[x.tipo])}<div><span class="peq suave">${x.nombre}</span><br><b>${x.receta ? esc(x.receta.nombre) : 'Sin receta para tus filtros'}</b></div></li>`).join('')}</ul></section></div>
+        <div class="fila sep junto"><h3>Menú de hoy</h3><a class="enlace" href="#comer">Ver menú</a></div><ul class="lista">${enOrden(comidas).map((x) => `<li class="fila junto ${x.tipo}">${ficha(x.n ? Diario.emoji(x.n) : TOMA_E[x.tipo])}<div><span class="peq suave">${x.nombre}</span><br><b>${x.n ? esc(x.n) : 'Nada encaja con tus filtros'}</b>${x.con && Object.keys(x.con).length ? `<br><span class="peq suave">Con ${lasCosas(x.con)}</span>` : ''}</div></li>`).join('')}</ul></section></div>
       <div class="col"><section class="hoja"><h2>Entreno</h2>${c.bloqueo ? `<p>${c.bloqueo}</p>` : `<div class="muestra">${matchMedia('(prefers-reduced-motion: reduce)').matches ? Dibujos.vinetas(muestra) : Dibujos.animado(muestra)}</div>${c.entrenadoHoy ? `<p>Hecho: ${Datos.get('entreno/' + c.hoy).min} minutos. ¡Bien!</p>` : `<p>${c.tocaEntreno ? `Hoy toca sesión de ${p.minutos} minutos, adaptada a lo que tienes en casa.` : 'Hoy es día de recuperación. Si te apetece, puedes entrenar igual.'}</p><button class="${c.tocaEntreno ? 'fuerte' : ''}" data-a="iniciar">Empezar entreno</button><div class="fila enlaces"><a class="enlace" href="#entrenar">Ver ejercicios</a><button class="enlace" data-a="nike">He entrenado con Nike</button></div>`}`}</section>
       ${c.numeros ? `<section class="hoja"><h2>Peso de hoy</h2><form class="pesaje" data-f="peso"><input name="kg" type="number" inputmode="decimal" step="0.1" min="30" max="300" required aria-label="Peso en kilos" value="${hoyPeso || ''}" placeholder="${nf(c.actual, 1)}"><button>${hoyPeso ? 'Corregir' : 'Guardar'}</button></form><p class="peq suave">Mejor por la mañana y en ayunas. Con una o dos veces por semana basta.</p></section>` : ''}</div></div>
       <div class="dos"><section class="hoja"><h2>¿Cómo estás?</h2><div class="animo">${ANIMOS.map((a, i) => `<button data-a="animo" data-v="${i + 1}" aria-pressed="${an.n === i + 1}"><span aria-hidden="true">${CARAS[i]}</span>${a}</button>`).join('')}</div>${an.n && an.n <= 2 ? '<p>Siento que sea un día así. <a href="#coach">Mira qué puede ayudarte ahora</a>.</p>' : ''}</section>
@@ -169,14 +175,23 @@
       <section class="hoja"><h2>Tus números</h2><dl class="datos"><div><dt>Comer al día</dt><dd>${nf(c.kcal)} <small>kcal</small></dd></div><div><dt>Gasto estimado</dt><dd>${nf(Math.round(plan.gasto / 50) * 50)} <small>kcal</small></dd></div>${c.prot ? `<div><dt>Proteína</dt><dd>${c.prot} <small>g</small></dd></div>` : ''}<div><dt>IMC</dt><dd>${nf(plan.imc, 1)}</dd></div></dl>
       <details><summary>Cómo se calcula</summary><p>El gasto sale de la fórmula de Mifflin-St Jeor y tu actividad diaria. Es una estimación: tu gasto real puede variar bastante. El plan nunca baja de ${nf(P.SUELO[p.sexo])} kcal, ni recorta más de un 25 % de tu gasto, ni pasa del 0,75 % de tu peso por semana. Se recalcula con cada pesaje.</p></details>
       ${(p.salud || {}).diabetes ? '<p class="nota">Con medicación para la diabetes, comer menos o moverte más puede provocar bajadas de azúcar. Revisa la dosis con tu médico antes de empezar.</p>' : ''}${(p.salud || {}).rinon ? '<p class="nota">Con enfermedad renal, la proteína la debe fijar tu médico o dietista. Los menús de iHealthPanel no están adaptados a ella.</p>' : ''}</section>
-      ${logros(c)}<section class="hoja"><details><summary>Pesajes guardados (${c.ps.length})</summary><ul class="lista">${c.ps.slice().reverse().slice(0, 60).map((x) => `<li class="fila sep"><span>${fecha(x.f)}</span><span class="fila"><b>${kg(x.kg)}</b><button class="enlace" data-a="borrar-peso" data-v="${x.f}" aria-label="Borrar el pesaje del ${fecha(x.f)}">Borrar</button></span></li>`).join('')}</ul></details></section>`;
+      ${tarjetaDieta(c)}${logros(c)}<section class="hoja"><details><summary>Pesajes guardados (${c.ps.length})</summary><ul class="lista">${c.ps.slice().reverse().slice(0, 60).map((x) => `<li class="fila sep"><span>${fecha(x.f)}</span><span class="fila"><b>${kg(x.kg)}</b><button class="enlace" data-a="borrar-peso" data-v="${x.f}" aria-label="Borrar el pesaje del ${fecha(x.f)}">Borrar</button></span></li>`).join('')}</ul></details></section>`;
   };
+  const cuanto = (n) => ({ 0.5: '½', 1.5: '1½', 2.5: '2½' }[n] || (Math.abs(n - 1 / 3) < 0.01 ? '⅓' : nf(n, n % 1 ? 1 : 0)));
+  const chipsRac = (r, solo) => Object.entries(Casa.GRUPOS).filter(([g]) => r[g] >= 0.25 && (g !== 'V' || solo)).map(([g, [n]]) => `<span class="rac ${g}">${g === 'V' ? 'verdura libre' : `${cuanto(solo ? r[g] : Math.round(r[g] * 2) / 2 || 0.5)} ${n}`}</span>`).join('');
+  function tarjetaDieta(c) {
+    if (!c.rac) return c.plan.motivo ? '' : `<section class="hoja"><h2>Dieta por raciones</h2><p>Menú con platos de casa y cantidades por raciones de hidratos, proteína, grasa, lácteos y fruta.</p><div><button data-a="modo-menu" data-v="si">Usar la dieta por raciones</button></div></section>`;
+    return `<section class="hoja"><h2>Tu dieta por raciones</h2><p>Suma unas ${nf(c.dieta)} kcal al día, con ${nf(c.prot)} g de proteína.</p>${c.kcal > c.dieta ? `<p class="nota">Para tu peso y tu altura es poco: lo prudente son al menos ${nf(c.kcal)} kcal, y es lo que uso en el diario. Coméntalo con quien te preparó la dieta.</p>` : ''}
+      <ul class="lista">${Casa.TOMAS.map(([t, n]) => `<li><b>${n}</b><div class="racs">${chipsRac(Casa.DIETA[t], true)}</div></li>`).join('')}</ul>
+      <h3>Cuánto es una ración</h3><div>${Object.entries(Casa.GRUPOS).filter(([g]) => g !== 'V').map(([g, [, n]]) => `<details><summary>${n}</summary><p>${Object.entries(Casa.RAC).filter(([, r]) => r[0] === g).map(([k, r]) => `${Comida.I[k][0]}: ${Comida.cantidad(k, r[1])}`).join('<br>')}</p></details>`).join('')}</div>
+      <p class="peq suave">Pesos en crudo, salvo la legumbre, que va cocida. La verdura es libre.</p><div><button data-a="modo-menu" data-v="no">Cambiar a recetas por calorías</button></div></section>`;
+  }
   function logros(c) {
     const ctx = Object.assign({}, c, { entrenos: c.entrenos.length }), ok = Coach.LOGROS.filter((l) => l[2](ctx)), sig = Coach.LOGROS.find((l) => !l[2](ctx));
     return `<section class="hoja"><h2>Logros</h2>${ok.length ? `<div class="logros">${ok.map((l) => `<span>${l[1]}</span>`).join('')}</div>` : '<p>El primero está a un entreno de distancia.</p>'}${sig && ok.length ? `<p class="suave">Siguiente: ${sig[1].toLowerCase()}.</p>` : ''}</section>`;
   }
 
-  const subnav = (r) => `<div class="sub">${[['diario', 'Diario'], ['comer', 'Menú y compra']].map(([k, l]) => `<a class="boton" href="#${k}"${k === r ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</div>`;
+  const subnav = (r) => `<div class="sub">${[['diario', 'Diario'], ['comer', 'Menú'], ['platos', 'Platos']].map(([k, l]) => `<a class="boton" href="#${k}"${k === r ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</div>`;
   const apuntes = (f) => Datos.lista('diario/' + f).map(([id, e]) => Object.assign({ id }, Diario.completar(e)));
   const medida = (e) => (e.u === 'g' ? `${nf(e.q)} g` : e.q === 1 ? e.u : `${nf(e.q, e.q % 1 ? 1 : 0)} × ${e.u}`);
   const redondo = (n) => nf(Math.round(n / 5) * 5);
@@ -185,15 +200,15 @@
     return `<p><span class="num grande">${redondo(t.k)}</span> de unas ${nf(c.kcal)} kcal${c.prot ? ` · ${nf(t.p)} de ${c.prot} g de proteína` : ''}</p><div class="barrita"><i style="width:${pct}%"></i></div>
       <p class="peq suave">${t.sin ? `Hay ${t.sin} ${t.sin > 1 ? 'apuntes' : 'apunte'} sin calorías, así que el total es mayor. ` : ''}${quedan > 50 ? `Te quedan unas ${redondo(quedan)}.` : quedan >= -100 ? 'Estás en lo previsto.' : 'Has comido más de lo previsto. Un día no cambia nada: mañana, normal.'}</p>`;
   }
-  const TOMAS = ['desayuno', 'comida', 'snack', 'cena'].map((k) => Comida.TIPOS.find((x) => x[0] === k));
+  const TOMAS = Casa.TOMAS;
   const nombreToma = (k) => TOMAS.find((x) => x[0] === k)[1];
   /** Margen orientativo de una comida según el reparto del plan. */
-  const margen = (c, k) => { const x = c.kcal * TOMAS.find((t) => t[0] === k)[2]; return `${nf(Math.round(x * 0.85 / 10) * 10)}–${nf(Math.round(x * 1.15 / 10) * 10)} kcal`; };
+  const margen = (c, k) => { const x = c.rac ? c.kcal * Casa.sumaToma(k).k / Casa.DIA.k : c.kcal * (Comida.TIPOS.find((t) => t[0] === k) || [0, 0, 0.1])[2]; return `${nf(Math.round(x * 0.85 / 10) * 10)}–${nf(Math.round(x * 1.15 / 10) * 10)} kcal`; };
   const VASO = '<svg viewBox="0 0 24 30" aria-hidden="true"><path class="ag" d="M5.2 11h13.6L17.4 26H6.6z"/><path d="M3.5 3h17l-2.2 24H5.7z"/></svg>';
   const CORAZON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.6 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.3-8.5 11.2-8.5 11.2z"/></svg>';
   /** Círculo del día: comidas, lo que queda y entreno; debajo, el reparto. */
   function panel(c, f, t) {
-    const quedan = c.kcal - t.k, en = Datos.get('entreno/' + f), m = P.macros(c.kcal, c.prot), L = 2 * Math.PI * 52;
+    const quedan = c.kcal - t.k, en = Datos.get('entreno/' + f), m = c.macros, L = 2 * Math.PI * 52;
     const macro = (n, v, o, m) => `<div><p>${n}</p><div class="barrita"><i style="width:${o ? Math.min(100, 100 * v / o) : 0}%;--m:${m}"></i></div><p><span class="num">${nf(v)}</span>${o ? ` / ${o}` : ''} g</p></div>`;
     return `<section class="pista panel"><div class="aro"><div><b class="num">${redondo(t.k)}</b><span>kcal comidas</span></div>
       <div class="disco"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><circle class="v" cx="60" cy="60" r="52" stroke-dasharray="${(L * Math.min(1, t.k / c.kcal)).toFixed(1)} 400"${t.k < 5 ? ' visibility="hidden"' : ''}/></svg><p><b class="num">${redondo(Math.abs(quedan))}</b><span>${quedan >= 0 ? 'kcal quedan' : 'kcal de más'}</span></p></div>
@@ -212,21 +227,67 @@
     return `${subnav('diario')}<section class="hoja"><div class="fila sep junto"><h1>${f === c.hoy ? 'Hoy' : f === P.sumar(c.hoy, -1) ? 'Ayer' : fecha(f, { weekday: 'long', month: 'short' })}</h1><div class="fila junto"><button class="mas ant" data-a="dia-diario" data-v="${P.sumar(f, -7)}" aria-label="Semana anterior">‹</button><button class="mas sig" data-a="dia-diario" data-v="${P.sumar(f, 7) > c.hoy ? c.hoy : P.sumar(f, 7)}" aria-label="Semana siguiente"${sig > c.hoy ? ' disabled' : ''}>›</button></div></div>
       <div class="dias semana">${DSEM.map((x, i) => { const d = P.sumar(l, i); return `<button data-a="dia-diario" data-v="${d}" aria-pressed="${d === f}" aria-label="${fecha(d, { weekday: 'long' })}"${d > c.hoy ? ' disabled' : ''}><span>${x}</span><b class="num">${+d.slice(8)}</b><i${Datos.lista('diario/' + d).length ? ' class="si"' : ''}></i></button>`; }).join('')}</div>${c.numeros ? '' : '<p class="suave">Apunta lo que comes, sin calorías. Sirve para ver costumbres, no para juzgarte.</p>'}</section>
       ${c.numeros ? panel(c, f, t) : ''}
-      <div class="dos">${TOMAS.map(([k, n]) => { const xs = es.filter((e) => e.c === k), me = menu.find((x) => x.tipo === k && x.receta), ay = ayer.filter((e) => e.c === k); return `<section class="hoja toma ${k}"><div class="fila sep junto"><div class="fila junto">${ficha(TOMA_E[k])}<div><h2>${n}</h2>${c.numeros ? `<p class="peq suave">${xs.length ? `<b class="num">${redondo(Diario.total(xs).k)}</b> de ${margen(c, k)}` : `Orientativo: ${margen(c, k)}`}</p>` : ''}</div></div><button class="mas fuerte" data-a="anotar" data-v="${k}" aria-label="Añadir a ${n.toLowerCase()}">+</button></div>
+      <div class="dos">${TOMAS.filter(([k]) => c.rac || k !== 'media' || es.some((e) => e.c === k)).map(([k, n]) => { const xs = es.filter((e) => e.c === k), me = menu.find((x) => x.tipo === k && x.n), ay = ayer.filter((e) => e.c === k); return `<section class="hoja toma ${k}"><div class="fila sep junto"><div class="fila junto">${ficha(TOMA_E[k])}<div><h2>${n}</h2>${c.numeros ? `<p class="peq suave">${xs.length ? `<b class="num">${redondo(Diario.total(xs).k)}</b> de ${margen(c, k)}` : `Orientativo: ${margen(c, k)}`}</p>` : ''}</div></div><button class="mas fuerte" data-a="anotar" data-v="${k}" aria-label="Añadir a ${n.toLowerCase()}">+</button></div>
         ${xs.length ? `<ul class="lista">${xs.map((e) => `<li class="fila junto">${ficha(Diario.emoji(e.n), 'chica')}<button class="enlace izq" style="flex:1" data-a="editar-apunte" data-v="${e.id}">${esc(e.n)}<span class="peq suave">${esc(medida(e))}</span></button>${c.numeros ? `<span class="num">${e.kb == null ? 'sin dato' : `${redondo(Diario.kcal(e))} kcal`}</span>` : ''}</li>`).join('')}</ul>${xs.length > 1 ? `<div><button class="enlace" data-a="guardar-plato" data-v="${k}">Guardar como comida habitual</button></div>` : ''}`
-          : me || ay.length ? `<div class="fila enlaces">${me ? `<button class="enlace" data-a="del-menu" data-v="${k}">He comido lo del menú: ${esc(me.receta.nombre.toLowerCase())}</button>` : ''}${ay.length ? `<button class="enlace" data-a="de-ayer" data-v="${k}">Repetir lo del día anterior</button>` : ''}</div>` : ''}</section>`; }).join('')}
+          : me || ay.length ? `<div class="fila enlaces">${me ? `<button class="enlace" data-a="del-menu" data-v="${k}">He comido lo del menú: ${esc(me.n[0].toLowerCase() + me.n.slice(1))}</button>` : ''}${ay.length ? `<button class="enlace" data-a="de-ayer" data-v="${k}">Repetir lo del día anterior</button>` : ''}</div>` : ''}</section>`; }).join('')}
       ${agua(c, f)}
       ${c.numeros ? `<section class="hoja"><h2>Últimos siete días</h2>${m ? `<p>De media, unas ${redondo(m.k)} kcal al día en ${m.n} ${m.n > 1 ? 'días completos' : 'día completo'}. Tu plan son unas ${nf(c.kcal)}.</p>${m.n >= 3 && m.k < P.SUELO[c.p.sexo] * 0.9 ? '<p class="nota">Es muy poco. Si lo has apuntado todo, come más: quedarte corto te cansa, te hace perder músculo y favorece los atracones. Si te cuesta comer más, habla con tu médico.</p>' : ''}` : '<p>Cuando tengas días con al menos tres comidas apuntadas, aquí verás tu media.</p>'}<p class="peq suave">Las calorías son aproximadas y casi todo el mundo se olvida de algo. Fíjate en la tendencia, no en el número exacto. El entreno no suma calorías para comer: tu plan ya cuenta con tu actividad diaria.</p></section>` : ''}</div>`;
   };
 
   V.comer = (c) => {
     const l = P.lunes(c.hoy), d = diaMenu == null ? c.dow : diaMenu, sem = semanaMenu(c, l), hoy = sem[d], tot = hoy.reduce((a, x) => a + (x.kcal || 0), 0), pr = hoy.reduce((a, x) => a + (x.prot || 0), 0);
-    const lista = Comida.compra(sem, c.p.personas || 1), marc = Datos.get('compra/' + l) || {};
-    return `${subnav('comer')}<section class="hoja"><h1>${DIAS[d]}</h1><div class="dias">${DSEM.map((x, i) => `<button data-a="dia" data-v="${i}" aria-pressed="${i === d}" aria-label="${DIAS[i]}">${x}</button>`).join('')}</div>${c.numeros ? `<p class="suave">Este día suma unas ${nf(Math.round(tot / 10) * 10)} kcal y ${nf(pr)} g de proteína.</p>` : ''}
-      <ul class="lista">${TOMAS.map(([k]) => hoy.find((x) => x.tipo === k)).map((x) => !x.receta ? `<li><b>${x.nombre}</b><br>Ninguna receta encaja con tus filtros.</li>` : `<li class="plato ${x.tipo}">${ficha(Diario.emoji(x.receta.nombre))}<div><span class="peq suave">${x.nombre} · ${x.receta.min} min${c.numeros ? ` · ${nf(Math.round(x.kcal / 10) * 10)} kcal` : ''}</span><h3>${esc(x.receta.nombre)}</h3>
-      <details><summary>Ingredientes y pasos</summary><p>${Object.entries(x.receta.ing).map(([k, g]) => `${Comida.I[k][0]}: ${Comida.cantidad(k, g * x.factor)}`).join('<br>')}</p><ol>${x.receta.pasos.map((s) => `<li>${s}</li>`).join('')}</ol></details>${Comida.aptas(c.p, x.tipo).length > 1 ? `<button class="enlace" data-a="cambiar" data-v="${d}-${x.tipo}" data-r="${x.receta.id}">Cambiar por otra</button>` : ''}</div></li>`).join('')}</ul></section>
+    const lista = Comida.compra(sem.map((x) => x.map((y) => ({ receta: y.n && { ing: Object.assign({}, y.ing, Object.fromEntries(Object.entries(y.con).map(([k, g]) => [k, g + (y.ing[k] || 0)]))) }, factor: 1 }))), c.p.personas || 1), marc = Datos.get('compra/' + l) || {}, faltan = c.rac ? porContar().length : 0;
+    return `${subnav('comer')}${faltan ? avisoContar(faltan) : ''}<section class="hoja"><h1>${DIAS[d]}</h1><div class="dias">${DSEM.map((x, i) => `<button data-a="dia" data-v="${i}" aria-pressed="${i === d}" aria-label="${DIAS[i]}">${x}</button>`).join('')}</div>${c.numeros ? `<p class="suave">Este día suma unas ${nf(Math.round(tot / 10) * 10)} kcal y ${nf(pr)} g de proteína.</p>` : ''}
+      <ul class="lista">${enOrden(hoy).map((x) => !x.n ? `<li><b>${x.nombre}</b><br>Nada encaja con tus filtros.</li>` : `<li class="plato ${x.tipo}">${ficha(Diario.emoji(x.n))}<div><span class="peq suave">${x.nombre}${x.min ? ` · ${x.min} min` : ''}${c.numeros ? ` · ${nf(Math.round(x.kcal / 10) * 10)} kcal` : ''}</span><h3>${esc(x.n)}</h3>
+      ${c.rac ? `<div class="racs">${chipsRac(x.rac)}</div><p class="peq"><b>Tu plato:</b> ${lasCosas(x.ing)}.</p>${Object.keys(x.con).length ? `<p class="peq"><b>Complétalo con:</b> ${lasCosas(x.con)}.</p>` : ''}${Object.keys(x.sobra).length ? `<p class="peq suave">Lleva de más: ${Object.entries(x.sobra).map(([g, v]) => `${cuanto(Math.round(v * 2) / 2)} de ${Casa.GRUPOS[g][0]}`).join(' y ')}.</p>` : ''}<div class="fila enlaces"><button class="enlace" data-a="elegir-menu" data-v="${d}-${x.tipo}">Elegir otro</button>${x.porConfirmar ? `<button class="enlace" data-a="contar" data-v="${x.id}">¿Lo hacéis así?</button>` : ''}</div>`
+        : `<details><summary>Ingredientes y pasos</summary><p>${Object.entries(x.ing).map(([k, g]) => `${Comida.I[k][0]}: ${Comida.cantidad(k, g)}`).join('<br>')}</p><ol>${x.pasos.map((s) => `<li>${s}</li>`).join('')}</ol></details>${Comida.aptas(c.p, x.tipo).length > 1 ? `<button class="enlace" data-a="cambiar" data-v="${d}-${x.tipo}" data-r="${x.id}">Cambiar por otra</button>` : ''}`}</div></li>`).join('')}</ul></section>
       <section class="hoja"><h2>Lista de la compra</h2><p class="suave">Semana del ${fecha(l)}, para ${c.p.personas || 1} ${(c.p.personas || 1) > 1 ? 'personas' : 'persona'}. Pesos en crudo; legumbres ya cocidas.</p><div class="rejilla">${Object.entries(lista).map(([pas, xs]) => `<div><h3>${pas}</h3>${xs.map(([k, n, q]) => `<label class="habito"><input type="checkbox" data-c="${k}"${marc[k] ? ' checked' : ''}><span class="${marc[k] ? 'hecho' : ''}">${n}, ${q}</span></label>`).join('')}</div>`).join('')}</div></section>`;
   };
+
+  /* ---------- platos de casa ---------- */
+  const porContar = () => casaLista().filter((x) => !x.ok && !x.no && x.b !== '.');
+  const avisoContar = (n) => `<section class="hoja media aviso"><div class="fila junto">${ficha('👩‍🍳')}<div><h2>¿Cómo lo hacéis en casa?</h2><p>${n > 1 ? `Me falta saber qué lleváis en ${n} platos.` : 'Me falta un plato por saber.'} Mientras, uso una receta aproximada.</p></div></div><div class="fila"><button class="fuerte" data-a="contar">Contestar</button></div></section>`;
+  const cuando = (t) => TOMAS.filter(([k]) => t.includes(Casa.LETRA[k])).map(([, n]) => n).join(', ');
+  function listaPlatos() {
+    const b = Diario.llano(filtro.b), xs = casaLista().filter((x) => !x.no && (!filtro.t || x.t.includes(filtro.t)) && Diario.llano(x.n).includes(b));
+    return xs.map((x) => `<li class="fila junto ${TOMAS.find(([k]) => x.t.includes(Casa.LETRA[k]))[0]}">${ficha(Diario.emoji(x.n), 'chica')}<button class="enlace izq" style="flex:1" data-a="contar" data-v="${x.id}">${esc(x.n)}<span class="peq suave">${cuando(x.t)}</span></button>${x.ok || x.b === '.' ? '' : '<span class="rac L">por contar</span>'}</li>`).join('') || '<li class="suave">No hay ninguno con ese nombre. Puedes añadirlo.</li>';
+  }
+  V.platos = (c) => {
+    const n = porContar().length, no = casaLista().filter((x) => x.no);
+    return `${subnav('platos')}${n ? avisoContar(n) : ''}<section class="hoja"><div class="fila sep junto"><h1>Vuestros platos</h1><button class="mas fuerte" data-a="plato-nuevo" aria-label="Añadir plato">+</button></div><p class="suave">El menú sale de esta lista. Toca un plato para cambiar lo que lleva o cuándo lo coméis.${c.rac ? '' : ' Ahora mismo usas el menú de recetas; puedes cambiarlo en Plan.'}</p>
+      <input id="f-platos" type="search" aria-label="Buscar plato" placeholder="Buscar plato" autocomplete="off" value="${esc(filtro.b)}"><div class="chips filtros">${[['', 'Todos'], ...TOMAS.map(([k, l]) => [Casa.LETRA[k], l])].map(([v, l]) => `<button data-a="filtrar" data-v="${v}" aria-pressed="${filtro.t === v}">${l}</button>`).join('')}</div>
+      <ul class="lista" id="platos">${listaPlatos()}</ul><div><button data-a="plato-nuevo">Añadir plato</button></div>${no.length ? `<details><summary>Los que no coméis (${no.length})</summary><ul class="lista">${no.map((x) => `<li class="fila sep junto"><span>${esc(x.n)}</span><button class="enlace" data-a="plato-si" data-v="${x.id}">Recuperar</button></li>`).join('')}</ul></details>` : ''}</section>`;
+  };
+  /** Unidad en la que se pregunta cada ingrediente: [gramos, nombre] */
+  const unidad = (k) => (k === 'aceite' ? [10, 'cucharadas'] : k === 'huevo' ? [55, 'huevos'] : k === 'atun' ? [56, 'latas'] : Comida.I[k][6] && !/^tort/.test(k) ? [Comida.I[k][6][0], 'unidades'] : [1, 'g']);
+  const cifra = (n) => Math.round(n * 100) / 100;
+  function filasEd() {
+    return Object.entries(ed.ing).map(([k, g]) => { const [u, n] = unidad(k), l = Comida.I[k][0]; return `<li class="ingr">${ficha(Diario.emoji(l), 'chica')}<label for="g-${k}">${l}</label><input id="g-${k}" data-g="${k}" type="number" inputmode="decimal" step="any" min="0" max="9999" value="${cifra(g * ed.para / u)}"><span class="peq suave">${n}</span><button type="button" class="mas menos" data-a="quitar-ing" data-v="${k}" aria-label="Quitar ${l.toLowerCase()}"></button></li>`; }).join('') || '<li class="suave">Añade el primer ingrediente aquí abajo.</li>';
+  }
+  function resumenEd() {
+    const c = contexto(), hay = Object.keys(ed.ing).length, t = Casa.nutri(ed.ing); if (!hay) return '';
+    return `<p>${c.numeros ? `<b class="num">${redondo(t.k)} kcal</b> por persona tal como lo hacéis` : 'Por persona, tal como lo hacéis'}</p><div class="racs">${chipsRac(Casa.raciones(ed.ing))}</div>`;
+  }
+  const pintarEd = () => { $('#ings').innerHTML = filasEd(); $('#resu').innerHTML = resumenEd(); };
+  function abrirEd(x, cola) {
+    ed = { id: x.id, n: x.n || '', t: x.t || '', b: x.b, mio: x.mio, ing: Object.assign({}, x.ing), para: 1, cola: cola || null, total: cola ? cola.length : 0, hechos: 0, nota: x.nota || '' }; pintarDialogoEd();
+  }
+  function pintarDialogoEd() {
+    const nuevo = !ed.id;
+    abrir(`<form data-f="casa"><div class="fila sep junto"><span class="suave">${ed.cola ? `Quedan ${ed.cola.length}` : nuevo ? 'Plato nuevo' : 'Editar plato'}</span><button type="button" class="enlace" data-a="cerrar">Cerrar</button></div>
+      ${nuevo ? campo('n', '¿Cómo se llama?', ed.n, 'maxlength="60" required placeholder="Por ejemplo: tostada con aguacate y salmón"') : `<h2>${ed.b === '.' ? esc(ed.n) : `${esc(ed.n)}: ¿qué le echáis?`}</h2>`}
+      <fieldset><legend>¿Cuándo lo coméis?</legend><div class="chips">${TOMAS.map(([k, l]) => `<label><input type="checkbox" name="t" value="${Casa.LETRA[k]}"${ed.t.includes(Casa.LETRA[k]) ? ' checked' : ''}>${l}</label>`).join('')}</div></fieldset>
+      ${selec('para', 'Las cantidades son para', ed.para, Array.from({ length: 8 }, (_, i) => [i + 1, i ? `${i + 1} personas` : '1 persona']))}
+      <ul class="lista" id="ings"></ul><div class="campo"><label for="f-ing">Añadir ingrediente</label><input id="f-ing" type="search" autocomplete="off" placeholder="Por ejemplo: chistorra"><ul class="lista" id="ring"></ul></div>
+      <div id="resu" class="nota" aria-live="polite"></div>${campo('nota', '¿Algo más? (opcional)', ed.nota, 'maxlength="200" placeholder="Un ingrediente que no sale, si va frito o al horno…"')}<p class="error" role="alert"></p>
+      <div class="fila"><button class="fuerte">${ed.cola ? 'Así lo hacemos' : 'Guardar'}</button>${ed.cola ? '<button type="button" data-a="saltar-plato">Saltar</button>' : ''}${nuevo ? '' : `<button type="button" class="enlace peligro" data-a="plato-no">${ed.mio ? 'Borrar plato' : 'No lo comemos'}</button>`}</div></form>`, 'editor'); dlg.scrollTop = 0; pintarEd();
+  }
+  function siguiente() { ed.cola.shift(); const x = casaLista().find((y) => y.id === ed.cola[0]); if (!x) { dlg.close(); pintar(); avisar('¡Terminado! Ya sé cómo cocináis.'); } else abrirEd(x, ed.cola); }
+  /** Elegir un plato de la lista para un hueco del menú. */
+  function elegirMenu(v) {
+    const t = v.slice(2), xs = Casa.para(perfil(), casaLista(), t);
+    abrir(`<form data-f="nada2"><h2>${nombreToma(t)}: ¿qué ponemos?</h2>${xs.length > 8 ? '<input id="f-menu" type="search" aria-label="Buscar plato" placeholder="Buscar plato" autocomplete="off">' : ''}<ul class="lista elige" id="lmenu">${xs.map((x) => { const m = Casa.montar(t, '', x, null, perfil()); return `<li class="alim" data-n="${esc(Diario.llano(x.n))}">${ficha(Diario.emoji(x.n), `chica ${t}`)}<button type="button" class="opcion" data-a="poner-menu" data-v="${v}" data-r="${x.id}"><span>${esc(x.n)}</span><span class="peq suave">${contexto().numeros ? `${redondo(m.kcal)} kcal en total` : cuando(x.t)}</span></button></li>`; }).join('')}</ul><div class="fila"><button type="button" data-a="plato-nuevo" data-v="${Casa.LETRA[t]}">Añadir plato</button>${CERRAR}</div></form>`);
+  }
 
   V.entrenar = (c) => {
     if (c.bloqueo) return `<section class="hoja"><h1>Entrenar</h1><p>${c.bloqueo}</p><div><button data-a="ajustes">Abrir Ajustes</button></div></section>`;
@@ -263,7 +324,7 @@
     if (!V[r] || !p) r = p ? 'hoy' : borrador ? 'alta' : 'bienvenida';
     if (p && (r === 'alta' || r === 'bienvenida')) r = 'hoy';
     const nav = $('#nav'); nav.hidden = !p;
-    nav.innerHTML = SECCIONES.map(([k, l, d]) => `<a href="#${k}"${k === (r === 'diario' ? 'comer' : r) ? ' aria-current="page"' : ''}>${icono(d)}${l}</a>`).join('');
+    nav.innerHTML = SECCIONES.map(([k, l, d]) => `<a href="#${k}"${k === (r === 'diario' || r === 'platos' ? 'comer' : r) ? ' aria-current="page"' : ''}>${icono(d)}${l}</a>`).join('');
     $('#nube').hidden = !p; botonNube();
     vista.innerHTML = V[r](p ? contexto() : null); previo();
     if (arriba) { vista.classList.add('entra'); clearTimeout(pintar.t); pintar.t = setTimeout(() => vista.classList.remove('entra'), 1100); scrollTo(0, 0); vista.focus({ preventScroll: true }); }
@@ -283,7 +344,7 @@
   const PREGUNTAS = () => `${selec('sens', '¿Qué tal el esfuerzo?', 2, [[1, 'Fácil'], [2, 'Justo'], [3, 'Muy duro']])}${selec('dolor', '¿Te ha dolido algo?', '', [['', 'No'], ...Object.entries(Entreno.ZONAS)])}<p class="peq suave">Si marcas una zona, tus próximas rutinas de aquí la tendrán en cuenta.</p>`;
   D.nike = () => abrir(`<form data-f="fin"><h2>Entreno con Nike</h2><input type="hidden" name="con" value="nike">${campo('min', '¿Cuántos minutos?', '', 'type="number" inputmode="numeric" min="1" max="240" required')}${PREGUNTAS()}<div class="fila"><button class="fuerte">Guardar entreno</button>${CERRAR}</div></form>`);
   /* ---------- diario ---------- */
-  const tomaAhora = () => { const h = new Date().getHours(); return h < 11 ? 'desayuno' : h < 17 ? 'comida' : h < 20 ? 'snack' : 'cena'; };
+  const tomaAhora = () => { const h = new Date().getHours(); return h < 11 ? 'desayuno' : h < 13 && contexto().rac ? 'media' : h < 17 ? 'comida' : h < 20 ? 'snack' : 'cena'; };
   const diaApunte = () => (ruta() === 'diario' && diaDiario) || P.hoy();
   const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const guardarApunte = (e, id, f) => { const i = id || nuevoId(); Datos.set(`diario/${f || diaApunte()}/${i}`, e); return i; };
@@ -291,8 +352,13 @@
   const limpiar = (e, c) => ({ c: c || e.c, n: e.n, q: e.q, u: e.u, kb: mil(e.kb), pb: mil(e.pb), hb: mil(e.hb), fb: mil(e.fb) });
   const clave = (n) => Diario.llano(n).replace(/[^a-z0-9]/g, '') || 'x' + [...n].map((x) => x.codePointAt(0).toString(36)).join('');
   const propios = () => Datos.lista('propio').map(([propio, x]) => Object.assign({}, x, { propio }));
+  /** Los platos de casa como alimentos del diario: la cantidad de la dieta o la ración de casa. */
+  function deCasa(c) {
+    const med = (u, ing) => { const t = Casa.nutri(ing); return { u, g: Math.round(Object.values(ing).reduce((a, g) => a + g, 0)), kb: t.k, pb: t.p, hb: t.h, fb: t.f, q: 1 }; }, rac = contexto().rac;
+    return casaLista().filter((x) => !x.no && Object.keys(x.ing).length && !(x.b === '.' && x.t === 's')).map((x) => { const t = (c && x.t.includes(Casa.LETRA[c]) && c) || TOMAS.find(([k]) => x.t.includes(Casa.LETRA[k]))[0]; return { n: x.n, casa: x.id, t: x.t, ms: [...(rac ? [med('plato de tu dieta', Casa.ajustar(x.ing, t, x.b === 'x').ing)] : []), med('ración de casa', x.ing)] }; });
+  }
   const platos = () => Datos.lista('plato').map(([id, x]) => Object.assign({ plato: id }, x));
-  const alimento = (n) => propios().find((x) => x.n === n) || Diario.TODO.find((x) => x.n === n);
+  const alimento = (n) => [...propios(), ...deCasa(apunte && apunte.c)].find((x) => x.n === n) || Diario.TODO.find((x) => x.n === n);
   const TABS = [['rec', 'Recientes'], ['fav', 'Favoritos'], ['mis', 'Mis comidas']];
 
   /** Apunte listo para añadir, con la última cantidad usada si ya se ha comido antes. */
@@ -302,9 +368,9 @@
   }
   function filasDe(txt) {
     const dePlato = (x) => ({ n: x.n, plato: x }), deX = (x) => ({ n: x.n, e: propuesta(x) }), ll = Diario.llano(txt.trim());
-    if (ll) return [...platos().filter((x) => Diario.llano(x.n).includes(ll)).map(dePlato), ...Diario.buscar(txt, 25, propios()).map(deX)];
+    if (ll) return [...platos().filter((x) => Diario.llano(x.n).includes(ll)).map(dePlato), ...Diario.buscar(txt, 25, [...propios(), ...deCasa(apunte.c)]).map(deX)];
     if (apunte.tab === 'fav') return Datos.lista('favorito').map(([, e]) => ({ n: e.n, e })).sort((a, b) => a.n.localeCompare(b.n, 'es'));
-    if (apunte.tab === 'mis') return [...platos().map(dePlato), ...propios().map(deX)];
+    if (apunte.tab === 'mis') return [...platos().map(dePlato), ...propios().map(deX), ...deCasa(apunte.c).filter((x) => x.t.includes(Casa.LETRA[apunte.c])).map(deX)];
     const h = Diario.habituales(apunte.todos, apunte.c, 15).map((e) => ({ n: e.n, e })), hay = new Set(h.map((x) => Diario.llano(x.n)));
     return h.length >= 6 ? h : [...h, ...Diario.ideas(apunte.c).filter((x) => !hay.has(x.b)).map((x) => Object.assign(deX(x), { idea: 1 }))];
   }
@@ -420,7 +486,7 @@
     tab(b) { apunte.tab = b.dataset.v; refrescar(); }, volver, crear() { apunte.txt = $('#f-buscar').value; crear(apunte.txt.trim()); },
     elegir(b) {
       const { e, plato } = apunte.filas[+b.dataset.v]; if (plato) return verPlato(plato);
-      const x = alimento(e.n), ms = x ? Diario.medidas(x) : null, i = ms ? ms.findIndex((m) => m.u === e.u) : -1; if (i >= 0 && x.g) { ms[i].q = e.q; cantidad(e.n, ms, i); } else cantidad(e.n, [e], 0);
+      const x = alimento(e.n), ms = x ? Diario.medidas(x) : null, i = ms ? ms.findIndex((m) => m.u === e.u) : -1; if (i >= 0 && (x.g || x.ms)) { ms[i].q = e.q; cantidad(e.n, ms, i); } else cantidad(e.n, [e], 0);
     },
     /** Añade con un toque; otro toque lo deshace. */
     rapido(b) {
@@ -430,15 +496,28 @@
     sumar(b) { const q = b.closest('form').q, m = apunte.ms[q.form.u ? +q.form.u.value : 0], s = m.u === 'g' ? 10 : 0.5, v = Number(q.value) || 0; q.value = Math.max(s, Math.round((v + s * b.dataset.v) * 100) / 100); calcular(); },
     favorito(b) { const k = 'favorito/' + clave(apunte.n), si = !Datos.get(k), f = b.closest('form'), m = apunte.ms[f.u ? +f.u.value : 0], e = limpiar(Object.assign({}, m, { n: apunte.n, q: Number(f.q.value) || m.q }), 'x'); delete e.c; if (m.g) e.g = m.g; Datos.set(k, si ? e : null); b.setAttribute('aria-pressed', si); },
     'a-mano'() { cantidad($('#f-buscar').value.trim(), null); },
-    'del-menu'(b) { const f = diaApunte(), x = semanaMenu(contexto(), P.lunes(f))[(P.aFecha(f).getUTCDay() + 6) % 7].find((y) => y.tipo === b.dataset.v), r = x.receta; guardarApunte(limpiar({ c: x.tipo, n: r.nombre, q: 1, u: 'ración', kb: x.kcal, pb: x.prot, hb: r.hid * x.factor, fb: r.grasa * x.factor })); pintar(); avisar('Apuntado'); },
+    'del-menu'(b) {
+      const f = diaApunte(), x = semanaMenu(contexto(), P.lunes(f))[(P.aFecha(f).getUTCDay() + 6) % 7].find((y) => y.tipo === b.dataset.v), t = x.solo;
+      guardarApunte(limpiar({ c: x.tipo, n: x.n, q: 1, u: contexto().rac ? 'plato de tu dieta' : 'ración', kb: t.k, pb: t.p, hb: t.h, fb: t.f }));
+      for (const [k, g] of Object.entries(x.con)) { const m = Casa.nutri({ [k]: 1 }); guardarApunte(limpiar({ c: x.tipo, n: Comida.I[k][0], q: g, u: 'g', kb: m.k, pb: m.p, hb: m.h, fb: m.f })); }
+      pintar(); avisar('Apuntado');
+    },
     'de-ayer'(b) { apuntes(P.sumar(diaApunte(), -1)).filter((e) => e.c === b.dataset.v).forEach((e) => guardarApunte(limpiar(e))); pintar(); avisar('Apuntado'); },
-    'editar-apunte'(b) { const v = Datos.get(`diario/${diaApunte()}/${b.dataset.v}`); if (!v) return; const e = Diario.completar(v), x = alimento(e.n), ms = x && x.g ? Diario.medidas(x) : null, i = ms ? ms.findIndex((m) => m.u === e.u) : -1; apunte = { c: e.c }; if (i >= 0) { ms[i].q = e.q; cantidad(e.n, ms, i, b.dataset.v); } else cantidad(e.n, [e], 0, b.dataset.v); },
+    'editar-apunte'(b) { const v = Datos.get(`diario/${diaApunte()}/${b.dataset.v}`); if (!v) return; const e = Diario.completar(v), x = alimento(e.n), ms = x && (x.g || x.ms) ? Diario.medidas(x) : null, i = ms ? ms.findIndex((m) => m.u === e.u) : -1; apunte = { c: e.c }; if (i >= 0) { ms[i].q = e.q; cantidad(e.n, ms, i, b.dataset.v); } else cantidad(e.n, [e], 0, b.dataset.v); },
     'borrar-apunte'() { Datos.set(`diario/${diaApunte()}/${apunte.id}`, null); dlg.close(); pintar(); avisar('Apunte borrado'); },
     'borrar-propio'(b) { Datos.set('propio/' + b.dataset.v, null); volver(); avisar('Quitado. Lo que ya apuntaste sigue en el diario.'); },
     'guardar-plato'(b) { apunte = { c: b.dataset.v }; abrir(`<form data-f="plato"><h2>Guardar comida</h2>${campo('n', '¿Cómo la llamas?', `Mi ${nombreToma(b.dataset.v).toLowerCase()}`, 'maxlength="60" required', 'Podrás añadirla entera con un toque desde «Mis comidas».')}<div class="fila"><button class="fuerte">Guardar</button>${CERRAR}</div></form>`); $('#f-n').select(); },
     'poner-plato'() { poner({ plato: apunte.plato }); pintar(); volver(); avisar('Apuntado'); },
     'borrar-plato'() { Datos.set('plato/' + apunte.plato.plato, null); volver(); avisar('Comida borrada'); },
     vaso(b) { const k = 'agua/' + diaApunte(), n = +b.dataset.v; Datos.set(k, Datos.get(k) === n ? n - 1 : n); pintar(); const z = $(`[data-a=vaso][data-v="${n}"]`); if (z) z.focus({ preventScroll: true }); },
+    'modo-menu'(b) { cambiarPerfil({ raciones: b.dataset.v === 'si' }); pintar(true); avisar('Menú cambiado'); },
+    contar(b) { const l = casaLista(); if (b.dataset.v) return abrirEd(l.find((x) => x.id === b.dataset.v)); const q = porContar().map((x) => x.id); if (q.length) abrirEd(l.find((x) => x.id === q[0]), q); },
+    'plato-nuevo'(b) { abrirEd({ t: b.dataset.v || filtro.t }); $('#f-n').focus(); }, 'saltar-plato': () => siguiente(),
+    'plato-no'() { const v = Datos.get('casa/' + ed.id) || {}; Datos.set('casa/' + ed.id, ed.mio ? null : Object.assign({}, v, { no: true })); if (ed.cola) siguiente(); else { dlg.close(); pintar(); avisar(ed.mio ? 'Plato borrado' : 'Quitado. Puedes recuperarlo al final de la lista.'); } },
+    'plato-si'(b) { Datos.set('casa/' + b.dataset.v, Object.assign({}, Datos.get('casa/' + b.dataset.v), { no: false })); pintar(); },
+    filtrar(b) { filtro.t = b.dataset.v; b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); $('#platos').innerHTML = listaPlatos(); },
+    'quitar-ing'(b) { delete ed.ing[b.dataset.v]; pintarEd(); }, 'poner-ing'(b) { const k = b.dataset.v, u = unidad(k)[0]; ed.ing[k] = u > 1 ? u : (Casa.RAC[k] ? Math.min(150, Casa.RAC[k][1]) : 50); $('#f-ing').value = ''; $('#ring').innerHTML = ''; pintarEd(); const i = $('#g-' + k); i.focus(); i.select(); },
+    'elegir-menu': (b) => elegirMenu(b.dataset.v), 'poner-menu'(b) { const l = 'menu/' + P.lunes(P.hoy()); Datos.set(l, Object.assign({}, Datos.get(l), { [b.dataset.v]: b.dataset.r })); dlg.close(); pintar(); avisar('Menú cambiado'); },
     borrar: D.borrar, importar, cerrar: () => dlg.close(),
     animo(b) { const k = 'animo/' + P.hoy(); Datos.set(k, { n: +b.dataset.v }); pintar(); },
     dia(b) { diaMenu = +b.dataset.v; pintar(); },
@@ -457,6 +536,14 @@
   };
   const guardarPerfil = (b) => { if (!b.fechaInicio) b.fechaInicio = P.hoy(); if (b.pesoInicial && b.meta < P.pesoMin(b) && !P.sinDeficit(b, b.pesoInicial)) { avisar(`La meta tiene que ser de ${kg(P.pesoMin(b))} o más.`); $('[name=meta]').focus(); return false; } Datos.set('perfil', b); return true; };
   const F = {
+    nada2() {},
+    casa(f) {
+      if (document.activeElement && document.activeElement.id === 'f-ing') { const b = $('#ring button'); if (b) b.click(); return; }
+      const t = [...f.querySelectorAll('[name=t]:checked')].map((x) => x.value).join(''), n = ed.id ? ed.n : f.n.value.trim(), err = $('.error', f), ing = Object.fromEntries(Object.entries(ed.ing).filter(([, g]) => g > 0).map(([k, g]) => [k, cifra(g)]));
+      if (!t) { err.textContent = 'Marca al menos un momento del día.'; return; } if (!Object.keys(ing).length) { err.textContent = 'Añade al menos un ingrediente.'; return; }
+      const ids = new Set(casaLista().map((x) => x.id)); let id = ed.id; if (!id) { if (!n) return; const k = clave(n); id = k; for (let i = 2; ids.has(id); i++) id = k + i; }
+      Datos.set('casa/' + id, { n, t, ing, ok: true, nota: f.nota.value.trim() }); if (ed.cola) { avisar('Guardado'); siguiente(); } else { dlg.close(); pintar(); avisar(ed.id ? 'Guardado' : 'Añadido a vuestros platos'); }
+    },
     nada() { const b = $('#res button'); if (b && apunte.filas.length && $('#f-buscar').value.trim()) b.click(); },
     cantidad(f) {
       const m = apunte.ms && apunte.ms[f.u ? +f.u.value : 0], c = f.toma.value; apunte.c = c;
@@ -495,9 +582,14 @@
 
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b); });
   document.addEventListener('submit', (e) => { const n = e.target.dataset.f; if (F[n]) { e.preventDefault(); F[n](e.target); } });
-  document.addEventListener('input', (e) => { if (e.target.id === 'f-buscar') refrescar(); if ($('#calc')) { if (e.target.name === 'u') { const m = apunte.ms[+e.target.value]; e.target.form.q.value = m.q; } calcular(); } if (e.target.closest('form') && $('#previo')) previo(); });
+  document.addEventListener('input', (e) => { const id = e.target.id, val = e.target.value; if (id === 'f-buscar') refrescar();
+    if (id === 'f-platos') { filtro.b = val; $('#platos').innerHTML = listaPlatos(); }
+    if (id === 'f-menu') $('#lmenu').querySelectorAll('li').forEach((l) => { l.hidden = !l.dataset.n.includes(Diario.llano(val)); });
+    if (e.target.dataset.g) { ed.ing[e.target.dataset.g] = (Number(val) || 0) * unidad(e.target.dataset.g)[0] / ed.para; $('#resu').innerHTML = resumenEd(); }
+    if (id === 'f-ing') { const q = Diario.llano(val.trim()), xs = q ? Object.entries(Comida.I).filter(([k, x]) => !ed.ing[k] && Diario.llano(x[0]).includes(q)).sort((a, b) => Diario.llano(a[1][0]).indexOf(q) - Diario.llano(b[1][0]).indexOf(q) || a[1][0].length - b[1][0].length).slice(0, 6) : []; $('#ring').innerHTML = xs.map(([k, x]) => `<li><button type="button" class="opcion" data-a="poner-ing" data-v="${k}">${Diario.emoji(x[0])} ${x[0]}</button></li>`).join('') || (q ? '<li class="suave">No lo tengo. Escríbelo abajo, en «¿Algo más?».</li>' : ''); }
+     if ($('#calc')) { if (e.target.name === 'u') { const m = apunte.ms[+e.target.value]; e.target.form.q.value = m.q; } calcular(); } if (e.target.closest('form') && $('#previo')) previo(); });
   document.addEventListener('change', (e) => {
-    const d = e.target.dataset; if (e.target.id === 'f-toma') { apunte.c = e.target.value; if ($('#res')) refrescar(); }
+    const d = e.target.dataset; if (e.target.id === 'f-para') { ed.para = +e.target.value; pintarEd(); } if (e.target.id === 'f-toma') { apunte.c = e.target.value; if ($('#res')) refrescar(); }
     if (d.h) { const k = 'habitos/' + P.hoy(); Datos.set(k, Object.assign({}, Datos.get(k), { [d.h]: e.target.checked })); }
     if (d.c) { const k = 'compra/' + P.lunes(P.hoy()); Datos.set(k, Object.assign({}, Datos.get(k), { [d.c]: e.target.checked })); e.target.nextElementSibling.classList.toggle('hecho', e.target.checked); }
   });

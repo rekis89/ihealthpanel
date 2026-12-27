@@ -35,6 +35,7 @@ Quien visite la web sin tu contraseña puede usarla con sus propios datos, que s
 |---|---|
 | `js/plan.js` | Calorías, ritmo seguro, fecha meta y tendencia |
 | `js/recetas.js` | Ingredientes, recetas, menú semanal y compra |
+| `js/platos.js` | Platos de casa, dieta por raciones y su menú |
 | `js/diario.js` | Alimentos y cálculos del diario de comidas |
 | `js/ejercicios.js` | Ejercicios, zonas que cargan y rutinas |
 | `js/dibujos.js` | Dibujos de los ejercicios y enlace a vídeos |

@@ -172,6 +172,7 @@ Batido de proteínas con agua|40|8|300|vaso|0.3`.split('\n').map((l) => { const 
   const POR = new Map(TODO.map((x) => [x.b, x]));
   /** Lo que suele tomarse en cada comida, para quien aún no ha apuntado nada. */
   const IDEAS = {
+    media: ['Manzana', 'Plátano', 'Pan integral', 'Pavo en lonchas', 'Atún en lata al natural', 'Café con leche', 'Yogur natural'],
     desayuno: ['Café con leche', 'Tostada con tomate y aceite', 'Yogur natural', 'Copos de avena', 'Huevo cocido', 'Plátano', 'Zumo de naranja'],
     comida: ['Ensalada mixta aliñada', 'Lentejas estofadas', 'Pechuga de pollo a la plancha', 'Pasta cocida', 'Arroz blanco cocido', 'Barrita de pan', 'Manzana'],
     snack: ['Manzana', 'Yogur natural', 'Nueces', 'Café con leche', 'Mandarina', 'Bocadillo de jamón y queso', 'Chocolate negro'],
@@ -182,11 +183,12 @@ Batido de proteínas con agua|40|8|300|vaso|0.3`.split('\n').map((l) => { const 
   /** Alimentos y recetas que contienen todas las palabras; primero los que empiezan así. mios = alimentos creados por la persona. */
   function buscar(txt, max, mios) {
     const ps = llano(txt).split(/\s+/).filter(Boolean); if (!ps.length) return [];
-    return [...(mios || []).map((x) => Object.assign({ b: llano(x.n) }, x)), ...TODO].map((x) => ({ x, s: x.b.startsWith(ps[0]) ? 0 : x.b.split(/\W+/).some((w) => w.startsWith(ps[0])) ? 1 : 2 }))
-      .filter(({ x }) => ps.every((w) => x.b.includes(w))).sort((a, b) => a.s - b.s || (b.x.propio ? 1 : 0) - (a.x.propio ? 1 : 0) || (a.x.receta ? 1 : 0) - (b.x.receta ? 1 : 0) || a.x.b.length - b.x.b.length).slice(0, max || 10).map(({ x }) => x);
+    return [...(mios || []).map((x) => Object.assign({ b: llano(x.n) }, x)), ...TODO.filter((x) => !(mios || []).some((y) => y.n === x.n))].map((x) => ({ x, s: x.b.startsWith(ps[0]) ? 0 : x.b.split(/\W+/).some((w) => w.startsWith(ps[0])) ? 1 : 2 }))
+      .filter(({ x }) => ps.every((w) => x.b.includes(w))).sort((a, b) => a.s - b.s || (b.x.propio || b.x.casa ? 1 : 0) - (a.x.propio || a.x.casa ? 1 : 0) || (a.x.receta ? 1 : 0) - (b.x.receta ? 1 : 0) || a.x.b.length - b.x.b.length).slice(0, max || 10).map(({ x }) => x);
   }
   /** Formas de medir un alimento: [{u, g, kb, pb, hb, fb, q}] */
   function medidas(x) {
+    if (x.ms) return x.ms.map((m) => Object.assign({}, m));
     if (!x.g) return [{ u: 'ración', kb: x.kr, pb: x.pr, hb: x.hr, fb: x.fr, q: 1 }];
     const por = (u, g, q) => { const z = (v) => (v == null ? null : v * g / 100); return { u, g, kb: z(x.k), pb: z(x.p), hb: z(x.h), fb: z(x.f), q }; };
     return [por(x.r, x.g, 1), por('g', 1, x.g)];
@@ -215,12 +217,12 @@ Batido de proteínas con agua|40|8|300|vaso|0.3`.split('\n').map((l) => { const 
     return ok.length ? { n: ok.length, k: ok.reduce((a, es) => a + total(es).k, 0) / ok.length } : null;
   }
   /** Dibujo de un alimento por las palabras de su nombre; gana la primera regla que encaje. */
-  const EMO = [['ensalada|lechuga|bol de quinoa', '🥗'], ['curry', '🍛'], ['taco|fajita|burrito|tortillas', '🌮'], ['kebab', '🥙'], ['pizza', '🍕'], ['hamburguesa', '🍔'], ['sushi', '🍣'], ['bocadillo|sandwich', '🥪'], ['tostada|pan|barrita de pan', '🍞'], ['salchichas?', '🌭'],
-    ['tortilla|huevo|revuelto', '🍳'], ['arroz con leche|flan|natillas', '🍮'], ['paella|fideua', '🥘'], ['arroz', '🍚'], ['pasta|macarrones|lasana|carbonara', '🍝'], ['lentejas|garbanzos|alubias|cocido|fabada|albondigas|guiso', '🍲'], ['crema de cacao|chocolate con leche|chocolate negro', '🍫'], ['gachas|avena|cereales|granola|muesli|quinoa', '🥣'], ['crema|sopa|salmorejo|gazpacho|pure', '🥣'],
+  const EMO = [['pulpo', '🐙'], ['costillas|conejo', '🍖'], ['muslitos|contramuslos?', '🍗'], ['estofado', '🍲'], ['bocata', '🥪'], ['paninis?', '🍕'], ['pimientos rellenos', '🫑'], ['ensalada|lechuga|bol de quinoa', '🥗'], ['curry', '🍛'], ['taco|fajita|burrito|tortillas', '🌮'], ['kebab', '🥙'], ['pizza', '🍕'], ['hamburguesa', '🍔'], ['sushi', '🍣'], ['bocadillo|sandwich', '🥪'], ['tostada|pan|barrita de pan', '🍞'], ['salchichas?', '🌭'],
+    ['tortilla|huevos?|revuelto', '🍳'], ['arroz con leche|flan|natillas', '🍮'], ['paella|fideua', '🥘'], ['arroz', '🍚'], ['pasta|macarrones|lasana|carbonara', '🍝'], ['lentejas|garbanzos|alubias|cocido|fabada|albondigas|guiso', '🍲'], ['crema de cacao|chocolate con leche|chocolate negro', '🍫'], ['gachas|avena|cereales|granola|muesli|quinoa', '🥣'], ['crema|sopa|salmorejo|gazpacho|pure', '🥣'],
     ['cafe', '☕'], ['te|infusion', '🍵'], ['cerveza', '🍺'], ['vino', '🍷'], ['copa', '🍹'], ['refresco|batido de proteinas', '🥤'], ['zumo', '🧃'], ['leche|bebida|cacao|kefir', '🥛'], ['yogur|queso batido|batido', '🥛'], ['queso|mozzarella|feta', '🧀'], ['mantequilla', '🧈'], ['miel', '🍯'], ['aceitunas|aceite', '🫒'], ['cacahuete|cacahuetes|nueces|almendras|pipas', '🥜'],
     ['cruasan|napolitana', '🥐'], ['magdalena', '🧁'], ['galletas|polvoron', '🍪'], ['churros', '🥨'], ['tarta|turron', '🍰'], ['helado', '🍨'], ['palomitas', '🍿'], ['patatas de bolsa|patatas fritas|bravas', '🍟'], ['salmon|merluza|bacalao|atun|sardinas|boquerones|pescado', '🐟'], ['gambas', '🍤'], ['calamares', '🦑'],
-    ['pollo|alitas|nuggets|pavo|muslo', '🍗'], ['jamon|chorizo|salchichon|lomo|bacon', '🥓'], ['ternera|filete|carne', '🥩'], ['tofu', '🍢'], ['empanada|croquetas', '🥟'], ['boniato', '🍠'], ['patata|patatas|ensaladilla', '🥔'], ['aguacate', '🥑'], ['berenjena|pisto', '🍆'], ['zanahoria|hummus', '🥕'], ['verdura|brocoli|judias', '🥦'], ['tomate|ketchup', '🍅'],
-    ['platano', '🍌'], ['manzana', '🍎'], ['naranja|mandarina', '🍊'], ['pera', '🍐'], ['kiwi', '🥝'], ['uvas', '🍇'], ['melon', '🍈'], ['sandia', '🍉'], ['fresas', '🍓'], ['frutos rojos', '🫐'], ['pina', '🍍'], ['melocoton', '🍑'], ['datiles', '🌴'], ['mermelada', '🍓'], ['azucar', '🧂'], ['mayonesa', '🥚'], ['barrita', '🍫']].map(([r, e]) => [new RegExp(`\\b(${r})\\b`), e]);
+    ['pollo|alitas|nuggets|pavo|muslo', '🍗'], ['jamon|chorizo|salchichon|lomo|bacon', '🥓'], ['ternera|filete|carne', '🥩'], ['tofu', '🍢'], ['empanada|croquetas', '🥟'], ['boniato', '🍠'], ['patata|patatas|ensaladilla', '🥔'], ['aguacate', '🥑'], ['berenjenas?|pisto', '🍆'], ['zanahoria|hummus', '🥕'], ['verdura|brocoli|judias', '🥦'], ['tomate|ketchup', '🍅'],
+    ['platano', '🍌'], ['manzana', '🍎'], ['naranja|mandarina', '🍊'], ['pera', '🍐'], ['kiwi', '🥝'], ['uvas', '🍇'], ['melon', '🍈'], ['sandia', '🍉'], ['fresas', '🍓'], ['frutos rojos', '🫐'], ['pina', '🍍'], ['melocoton', '🍑'], ['datiles', '🌴'], ['mermelada', '🍓'], ['azucar', '🧂'], ['mayonesa', '🥚'], ['barrita', '🍫'], ['dorada|lubina|gallos?|bonito', '🐟'], ['mejillones', '🦪'], ['mango', '🥭'], ['arandanos', '🫐'], ['setas|champinones', '🍄'], ['ajo', '🧄'], ['cebolla|puerro', '🧅'], ['pimientos?', '🫑'], ['maiz', '🌽'], ['guisantes', '🫛'], ['pepino|calabacin', '🥒'], ['calabaza', '🎃'], ['espinacas|rucula|coliflor', '🥬'], ['biscotes|harina', '🍞'], ['fideos', '🍜'], ['masa', '🫓'], ['cerdo|morcilla|chistorra', '🥓'], ['semillas', '🥜'], ['soja|barbacoa', '🥫'], ['nata', '🥛']].map(([r, e]) => [new RegExp(`\\b(${r})\\b`), e]);
   const emoji = (n) => { const x = llano(n), m = EMO.find(([r]) => r.test(x)); return m ? m[1] : '🍽️'; };
   root.Diario = { emoji, TODO, ideas, buscar, medidas, completar, kcal, total, habituales, media, llano };
 })(window);

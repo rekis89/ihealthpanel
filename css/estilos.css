@@ -3,7 +3,7 @@
   --fondo: #f2f6f3; --hoja: #fff; --hueco: #edf2ef; --tinta: #11241d; --suave: #56665f; --raya: #e3eae6;
   --acento: #00755a; --boton: #00755a; --sobre: #fff; --mal: #c2311f; --bien: #00845f;
   --sol: #ffcf3f; --tomate: #ff6a48; --baya: #7b5cf0; --agua: #1f8df5;
-  --c-des: #a65a00; --t-des: #fff0d6; --c-com: #1c7a43; --t-com: #dff5e4; --c-sna: #bf2e58; --t-sna: #ffe5ec; --c-cen: #5b45cf; --t-cen: #eae6ff; --alza: #fff;
+  --c-des: #a65a00; --t-des: #fff0d6; --c-com: #1c7a43; --t-com: #dff5e4; --c-sna: #bf2e58; --t-sna: #ffe5ec; --c-cen: #5b45cf; --t-cen: #eae6ff; --alza: #fff; --c-med: #0b6b80; --t-med: #dcf2f6;
   --sombra: 0 1px 2px #11241d0a, 0 8px 24px #11241d0d;
   --letra: ui-rounded, "SF Pro Rounded", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   --heroe: radial-gradient(90% 120% at 105% -10%, #1c9459 0, #1c945900 60%), radial-gradient(70% 90% at -10% 115%, #0fa3a3 0, #0fa3a300 60%), #006650;
@@ -13,7 +13,7 @@
   :root {
     --fondo: #0b1310; --hoja: #15201b; --hueco: #1f2d27; --tinta: #edf6f1; --suave: #a0b3aa; --raya: #26352e;
     --acento: #58dcae; --boton: #58dcae; --sobre: #06231a; --mal: #ff9785; --bien: #58dcae; --agua: #63b3ff;
-    --c-des: #ffc370; --t-des: #35291a; --c-com: #84e0a1; --t-com: #1a3324; --c-sna: #ff9fb8; --t-sna: #391f28; --c-cen: #b9abff; --t-cen: #29244a; --alza: #3a4d45;
+    --c-des: #ffc370; --t-des: #35291a; --c-com: #84e0a1; --t-com: #1a3324; --c-sna: #ff9fb8; --t-sna: #391f28; --c-cen: #b9abff; --t-cen: #29244a; --alza: #3a4d45; --c-med: #86d8e8; --t-med: #17323a;
     --sombra: none; --heroe: radial-gradient(90% 120% at 105% -10%, #1f8f55 0, #1f8f5500 60%), radial-gradient(70% 90% at -10% 115%, #0a7575 0, #0a757500 60%), #004d3d;
     color-scheme: dark;
   }
@@ -44,8 +44,8 @@ main { max-width: 66rem; margin: auto; padding: .4rem 1rem 2rem; display: grid; 
 .pista { background: var(--heroe); color: #fff; border-radius: 30px; padding: 1.5rem 1.35rem; display: grid; gap: .8rem; overflow: hidden; } .pista :focus-visible { outline-color: var(--sol); } .pista a { color: inherit; }
 .ficha { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; font-size: 1.5rem; line-height: 1; flex: none; background: var(--hueco); }
 .chica { width: 40px; height: 40px; border-radius: 13px; font-size: 1.25rem; }
-.desayuno { --c: var(--c-des); --t: var(--t-des); } .comida { --c: var(--c-com); --t: var(--t-com); } .snack { --c: var(--c-sna); --t: var(--t-sna); } .cena { --c: var(--c-cen); --t: var(--t-cen); }
-:is(.desayuno, .comida, .snack, .cena) > .ficha, .ficha:is(.desayuno, .comida, .snack, .cena), .toma .ficha { background: var(--t); }
+.media { --c: var(--c-med); --t: var(--t-med); } .desayuno { --c: var(--c-des); --t: var(--t-des); } .comida { --c: var(--c-com); --t: var(--t-com); } .snack { --c: var(--c-sna); --t: var(--t-sna); } .cena { --c: var(--c-cen); --t: var(--t-cen); }
+:is(.desayuno, .media, .comida, .snack, .cena) > .ficha, .ficha:is(.desayuno, .media, .comida, .snack, .cena), .toma .ficha { background: var(--t); }
 
 /* Botones */
 button, .boton { font: 600 1rem/1.2 var(--letra); min-height: 46px; padding: .65rem 1.15rem; border-radius: 99px; border: 0; background: var(--hueco); color: var(--tinta); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; transition: transform .12s, background .15s, filter .15s; }
@@ -91,11 +91,17 @@ svg.graf { width: 100%; height: auto; display: block; } .graf text { font: 12px 
 .entra .disco .v { animation: aro 1s cubic-bezier(.2, .8, .2, 1); } @keyframes aro { from { stroke-dasharray: 0 400; } }
 
 /* Diario */
-.sub { background: var(--hueco); border-radius: 99px; padding: 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 0; max-width: 26rem; width: 100%; } .sub a { background: none; min-height: 44px; color: var(--suave); } .sub [aria-current] { background: var(--alza); color: var(--tinta); box-shadow: 0 2px 8px #11241d1f; }
+.sub { background: var(--hueco); border-radius: 99px; padding: 4px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; max-width: 26rem; width: 100%; } .sub a { background: none; min-height: 44px; color: var(--suave); } .sub [aria-current] { background: var(--alza); color: var(--tinta); box-shadow: 0 2px 8px #11241d1f; }
 .semana button { display: grid; justify-items: center; gap: .15rem; padding: .5rem 0; } .semana span { font-size: .75rem; opacity: .85; } .semana b { font-size: 1.1rem; } .semana i { width: 6px; height: 6px; border-radius: 50%; } .semana .si { background: var(--tomate); } .semana [aria-pressed=true] .si { background: var(--sol); }
 .toma .mas.fuerte { background: var(--t); color: var(--c); } .toma .lista > li { flex-wrap: nowrap; padding: .3rem 0; } .toma .num { white-space: nowrap; } .toma .enlace:not(.izq) { color: var(--c); }
 .izq { display: grid; justify-content: start; justify-items: start; min-width: 0; color: var(--tinta); gap: 0; } .izq span { font-weight: 400; }
 .vasos { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: .2rem; } .vasos button { background: none; padding: .2rem 0; min-width: 0; } .vasos svg { width: 32px; } .vasos path { fill: none; stroke: #7c8f86; stroke-width: 1.7; stroke-linejoin: round; } .vasos .ag { stroke: none; } .vasos [aria-pressed=true] path { stroke: var(--agua); } .vasos [aria-pressed=true] .ag { fill: var(--agua); }
+
+/* Platos y raciones */
+.racs { display: flex; flex-wrap: wrap; gap: .35rem; margin: .35rem 0; } .rac { font-size: .8rem; font-weight: 600; border-radius: 99px; padding: .2rem .65rem; background: var(--hueco); white-space: nowrap; } .rac.H { background: var(--t-des); color: var(--c-des); } .rac.P { background: var(--t-sna); color: var(--c-sna); } .rac.G { background: var(--t-cen); color: var(--c-cen); } .rac.L { background: var(--t-med); color: var(--c-med); } .rac:is(.F, .V) { background: var(--t-com); color: var(--c-com); }
+.aviso { background: var(--t); } .aviso .ficha { background: var(--hoja); } .filtros { flex-wrap: nowrap; overflow-x: auto; margin: 0 -1.25rem; padding: 3px 1.25rem; scrollbar-width: none; } .filtros button { flex: none; } .filtros [aria-pressed=true] { background: var(--boton); color: var(--sobre); }
+.plato .peq + .peq { margin-top: .25rem; } .ingr { display: grid; grid-template-columns: auto 1fr 5.5rem auto auto; gap: .6rem; align-items: center; } .ingr input { padding: .4rem .6rem; min-height: 44px; text-align: right; font-weight: 700; } .ingr .peq { width: 4.6rem; } .ingr .mas { width: 40px; height: 40px; min-height: 40px; } .elige { max-height: 52dvh; overflow: auto; } #ring:empty, #resu:empty { display: none; }
+@media (max-width: 559px) { .ingr { grid-template-columns: 1fr 5rem 4.6rem auto; } .ingr .ficha { display: none; } }
 
 /* Ventanas: hoja inferior en móvil */
 dialog { border: 0; border-radius: 30px; padding: 1.5rem; width: min(33rem, calc(100vw - 2rem)); background: var(--hoja); color: var(--tinta); max-height: 90dvh; } dialog::backdrop { background: #06140f99; backdrop-filter: blur(3px); } dialog form, dialog .cuerpo { display: grid; gap: 1rem; }

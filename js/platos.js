@@ -229,7 +229,7 @@ mbatun|Biscotes con atún|m|.|biscotes 40 atun 56`.split('\n').map((l) => { cons
   }
   /** Saltarse una comida. Solo entra en el menú si la persona la elige. */
   const NADA = { id: '-', n: 'Nada', b: '.', t: 'admcsn', ing: {} };
-  function montar(tipo, nombre, x, fruta, p) { if (x === NADA) return plato(tipo, nombre, x.id, x.n, {}, {}, { rac: raciones({}), sobra: {} }); const a = ajustar(x.ing, tipo, x.b === 'x', fruta, p); return plato(tipo, nombre, x.id, x.n, a.ing, a.con, { rac: a.rac, sobra: a.sobra, porConfirmar: !x.ok && x.b !== '.' }); }
+  function montar(tipo, nombre, x, fruta, p, sinCafe) { if (x === NADA) return plato(tipo, nombre, x.id, x.n, {}, {}, { rac: raciones({}), sobra: {} }); const a = ajustar(x.ing, tipo, x.b === 'x', fruta, p); if (sinCafe) { delete a.con.bebalm; delete a.con.bebvain; } return plato(tipo, nombre, x.id, x.n, a.ing, a.con, { rac: a.rac, sobra: a.sobra, conCafe: !!a.con.bebalm, porConfirmar: !x.ok && x.b !== '.' }); }
 
   /** Menú de 7 días. No repite plato en comidas y cenas, alterna tipos y deja los caprichos para la noche del viernes y del sábado. */
   function semana(p, lunes, cambios, lista) {
@@ -248,7 +248,7 @@ mbatun|Biscotes con atún|m|.|biscotes 40 atun 56`.split('\n').map((l) => { cons
       for (const t of ['alba', 'snack', 'desayuno', 'media', 'comida', 'cena']) {
         const x = elegir(t, d, otro), nombre = TOMAS.find((y) => y[0] === t)[1]; if (!x) { sal[t] = { tipo: t, nombre }; continue; }
         if (t === 'comida' || t === 'cena') { usados.add(x.id); otro = ant[t] = x.b; }
-        sal[t] = montar(t, nombre, x, frutas[(d + (t === 'snack' ? 3 : 0)) % 7], p);
+        sal[t] = montar(t, nombre, x, frutas[(d + (t === 'snack' ? 3 : 0)) % 7], p, t === 'desayuno' && !!cambios[`${d}-sincafe`]);
       }
       return TOMAS.map(([t]) => sal[t]).filter((x) => x.n || x.tipo !== 'alba');
     });

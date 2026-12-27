@@ -242,7 +242,7 @@
     const lista = Comida.compra(sem.map((x) => x.map((y) => ({ receta: y.n && { ing: Object.assign({}, y.ing, Object.fromEntries(Object.entries(y.con).map(([k, g]) => [k, g + (y.ing[k] || 0)]))) }, factor: 1 }))), c.p.personas || 1), marc = Datos.get('compra/' + l) || {}, faltan = c.rac ? porContar().length : 0;
     return `${subnav('comer')}${faltan ? avisoContar(faltan) : ''}<section class="hoja"><h1>${DIAS[d]}</h1><div class="dias">${DSEM.map((x, i) => `<button data-a="dia" data-v="${i}" aria-pressed="${i === d}" aria-label="${DIAS[i]}">${x}</button>`).join('')}</div>${c.numeros ? `<p class="suave">Este día suma unas ${nf(Math.round(tot / 10) * 10)} kcal y ${nf(pr)} g de proteína.</p>${tot < P.SUELO[c.p.sexo] * 0.9 && hoy.some((x) => x.id === Casa.NADA.id) ? '<p class="nota">Con lo que te saltas, este día se queda corto. Un día suelto no pasa nada, pero no lo hagas costumbre.</p>' : ''}` : ''}
       <ul class="lista">${enOrden(hoy).map((x) => !x.n ? `<li><b>${x.nombre}</b><br>Nada encaja con tus filtros.</li>` : `<li class="plato ${x.tipo}">${ficha(Diario.emoji(x.n))}<div><span class="peq suave">${x.nombre}${x.min ? ` · ${x.min} min` : ''}${c.numeros ? ` · ${nf(Math.round(x.kcal / 10) * 10)} kcal` : ''}</span><h3>${esc(x.n)}</h3>
-      ${x.id === Casa.NADA.id ? `<p class="peq suave">Te la saltas. No hace falta compensar en la siguiente.</p><button class="enlace" data-a="elegir-menu" data-v="${d}-${x.tipo}">Elegir otro</button>` : c.rac ? `<div class="racs">${chipsRac(x.rac)}</div><p class="peq"><b>Tu plato:</b> ${lasCosas(x.ing)}.</p>${Object.keys(x.con).length ? `<p class="peq"><b>Complétalo con:</b> ${lasCosas(x.con)}.</p>` : ''}${Object.keys(x.sobra).length ? `<p class="peq suave">Lleva de más: ${Object.entries(x.sobra).map(([g, v]) => `${cuanto(Math.round(v * 2) / 2)} de ${Casa.GRUPOS[g][0]}`).join(' y ')}.</p>` : ''}<div class="fila enlaces"><button class="enlace" data-a="elegir-menu" data-v="${d}-${x.tipo}">Elegir otro</button>${x.porConfirmar ? `<button class="enlace" data-a="contar" data-v="${x.id}">¿Lo hacéis así?</button>` : ''}</div>`
+      ${x.id === Casa.NADA.id ? `<p class="peq suave">Te la saltas. No hace falta compensar en la siguiente.</p><button class="enlace" data-a="elegir-menu" data-v="${d}-${x.tipo}">Elegir otro</button>` : c.rac ? `<div class="racs">${chipsRac(x.rac)}</div><p class="peq"><b>Tu plato:</b> ${lasCosas(x.ing)}.</p>${Object.keys(x.con).length ? `<p class="peq"><b>Complétalo con:</b> ${lasCosas(x.con)}.</p>` : ''}${Object.keys(x.sobra).length ? `<p class="peq suave">Lleva de más: ${Object.entries(x.sobra).map(([g, v]) => `${cuanto(Math.round(v * 2) / 2)} de ${Casa.GRUPOS[g][0]}`).join(' y ')}.</p>` : ''}<div class="fila enlaces"><button class="enlace" data-a="elegir-menu" data-v="${d}-${x.tipo}">Elegir otro</button>${x.tipo === 'desayuno' && !x.ing.bebalm && !x.ing.bebvain && miCafe() ? `<button class="enlace" data-a="cafe-menu" data-v="${d}">${x.conCafe ? 'Quitar el café' : 'Poner el café'}</button>` : ''}${x.porConfirmar ? `<button class="enlace" data-a="contar" data-v="${x.id}">¿Lo hacéis así?</button>` : ''}</div>`
         : `<details><summary>Ingredientes y pasos</summary><p>${Object.entries(x.ing).map(([k, g]) => `${Comida.I[k][0]}: ${Comida.cantidad(k, g)}`).join('<br>')}</p><ol>${x.pasos.map((s) => `<li>${s}</li>`).join('')}</ol></details>${Comida.aptas(c.p, x.tipo).length > 1 ? `<button class="enlace" data-a="cambiar" data-v="${d}-${x.tipo}" data-r="${x.id}">Cambiar por otra</button>` : ''}`}</div></li>`).join('')}</ul></section>
       <section class="hoja"><h2>Lista de la compra</h2><p class="suave">Semana del ${fecha(l)}, para ${c.p.personas || 1} ${(c.p.personas || 1) > 1 ? 'personas' : 'persona'}. Pesos en crudo; legumbres ya cocidas.</p><div class="rejilla">${Object.entries(lista).map(([pas, xs]) => `<div><h3>${pas}</h3>${xs.map(([k, n, q]) => `<label class="habito"><input type="checkbox" data-c="${k}"${marc[k] ? ' checked' : ''}><span class="${marc[k] ? 'hecho' : ''}">${n}, ${q}</span></label>`).join('')}</div>`).join('')}</div></section>`;
   };
@@ -431,6 +431,15 @@
     const num = contexto().numeros; apunte.txt = $('#f-buscar').value; apunte.plato = x;
     abrir(`<div class="cuerpo"><div>${ATRAS()}</div><h2>${esc(x.n)}</h2>${num ? `<p class="num">${redondo(Diario.total(x.es).k)} kcal</p>` : ''}<ul class="lista">${x.es.map((e) => `<li>${esc(e.n)} <span class="peq suave">${esc(medida(e))}</span></li>`).join('')}</ul><div class="fila"><button class="fuerte" data-a="poner-plato">Añadir todo</button><button class="peligro" data-a="borrar-plato">Borrar esta comida</button></div></div>`);
   }
+  /** El café de la persona, si lo toma y le va bien con sus filtros. */
+  const miCafe = () => Casa.para(perfil(), casaLista(), 'media').find((x) => x.id === 'cafe');
+  function apunteCafe() { const t = Casa.nutri(miCafe().ing); return limpiar({ c: 'desayuno', n: miCafe().n, q: 1, u: 'plato de tu dieta', kb: t.k, pb: t.p, hb: t.h, fb: t.f }); }
+  /** Al apuntar lo primero del desayuno se añade también el café. Devuelve su id si lo ha puesto. */
+  function conCafe(c, hacer) {
+    const f = diaApunte(), des = () => apuntes(f).filter((e) => e.c === 'desayuno' && e.n !== 'Nada'), antes = des().length; hacer(); const es = des();
+    if (c !== 'desayuno' || antes || !es.length || es.some((e) => /cafe|bebida de (almendra|soja)/.test(Diario.llano(e.n))) || !contexto().rac || !miCafe()) return null;
+    return (Datos.get('menu/' + P.lunes(f)) || {})[`${(P.aFecha(f).getUTCDay() + 6) % 7}-sincafe`] ? null : guardarApunte(apunteCafe());
+  }
   const poner = (x) => (x.plato ? x.plato.es : [x.e]).map((e) => guardarApunte(limpiar(e, apunte.c)));
   let G = null;
   function guia(id) { G = { g: Coach.GUIAS.find((x) => x.id === id), i: 0 }; pasoGuia(); }
@@ -495,7 +504,7 @@
     },
     /** Añade con un toque; otro toque lo deshace. */
     rapido(b) {
-      const x = apunte.filas[+b.dataset.v]; if (x.ids) { x.ids.forEach((id) => Datos.set(`diario/${diaApunte()}/${id}`, null)); x.ids = null; } else x.ids = poner(x);
+      const x = apunte.filas[+b.dataset.v]; if (x.ids) { x.ids.forEach((id) => Datos.set(`diario/${diaApunte()}/${id}`, null)); x.ids = null; const q = apuntes(diaApunte()).filter((e) => e.c === 'desayuno'); if (x.cafe && q.length === 1 && q[0].id === x.cafe) Datos.set(`diario/${diaApunte()}/${x.cafe}`, null); x.cafe = null; } else x.cafe = conCafe(apunte.c, () => { x.ids = poner(x); });
       b.setAttribute('aria-pressed', !!x.ids); b.setAttribute('aria-label', `${x.ids ? 'Quitar' : 'Añadir'} ${x.n}`); $('#cuenta').innerHTML = cuenta(); pintar();
     },
     sumar(b) { const q = b.closest('form').q, m = apunte.ms[q.form.u ? +q.form.u.value : 0], s = m.u === 'g' ? 10 : 0.5, v = Number(q.value) || 0; q.value = Math.max(s, Math.round((v + s * b.dataset.v) * 100) / 100); calcular(); },
@@ -504,7 +513,8 @@
     'del-menu'(b) {
       const f = diaApunte(), x = semanaMenu(contexto(), P.lunes(f))[(P.aFecha(f).getUTCDay() + 6) % 7].find((y) => y.tipo === b.dataset.v), t = x.solo;
       guardarApunte(limpiar({ c: x.tipo, n: x.n, q: 1, u: contexto().rac ? 'plato de tu dieta' : 'ración', kb: t.k, pb: t.p, hb: t.h, fb: t.f }));
-      for (const [k, g] of Object.entries(x.con)) { const m = Casa.nutri({ [k]: 1 }); guardarApunte(limpiar({ c: x.tipo, n: Comida.I[k][0], q: g, u: 'g', kb: m.k, pb: m.p, hb: m.h, fb: m.f })); }
+      if (x.conCafe) guardarApunte(apunteCafe());
+      for (const [k, g] of Object.entries(x.con)) { if (x.conCafe && /^beb(alm|vain)$/.test(k)) continue; const m = Casa.nutri({ [k]: 1 }); guardarApunte(limpiar({ c: x.tipo, n: Comida.I[k][0], q: g, u: 'g', kb: m.k, pb: m.p, hb: m.h, fb: m.f })); }
       pintar(); avisar('Apuntado');
     },
     nada(b) { guardarApunte(limpiar(Object.assign({ n: 'Nada' }, NADA), b.dataset.v)); pintar(); avisar('Apuntado'); },
@@ -513,7 +523,7 @@
     'borrar-apunte'() { Datos.set(`diario/${diaApunte()}/${apunte.id}`, null); dlg.close(); pintar(); avisar('Apunte borrado'); },
     'borrar-propio'(b) { Datos.set('propio/' + b.dataset.v, null); volver(); avisar('Quitado. Lo que ya apuntaste sigue en el diario.'); },
     'guardar-plato'(b) { apunte = { c: b.dataset.v }; abrir(`<form data-f="plato"><h2>Guardar comida</h2>${campo('n', '¿Cómo la llamas?', `Mi ${nombreToma(b.dataset.v).toLowerCase()}`, 'maxlength="60" required', 'Podrás añadirla entera con un toque desde «Mis comidas».')}<div class="fila"><button class="fuerte">Guardar</button>${CERRAR}</div></form>`); $('#f-n').select(); },
-    'poner-plato'() { poner({ plato: apunte.plato }); pintar(); volver(); avisar('Apuntado'); },
+    'poner-plato'() { conCafe(apunte.c, () => poner({ plato: apunte.plato })); pintar(); volver(); avisar('Apuntado'); },
     'borrar-plato'() { Datos.set('plato/' + apunte.plato.plato, null); volver(); avisar('Comida borrada'); },
     vaso(b) { const k = 'agua/' + diaApunte(), n = +b.dataset.v; Datos.set(k, Datos.get(k) === n ? n - 1 : n); pintar(); const z = $(`[data-a=vaso][data-v="${n}"]`); if (z) z.focus({ preventScroll: true }); },
     'modo-menu'(b) { cambiarPerfil({ raciones: b.dataset.v === 'si' }); pintar(true); avisar('Menú cambiado'); },
@@ -523,6 +533,7 @@
     'plato-si'(b) { Datos.set('casa/' + b.dataset.v, Object.assign({}, Datos.get('casa/' + b.dataset.v), { no: false })); pintar(); },
     filtrar(b) { filtro.t = b.dataset.v; b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); $('#platos').innerHTML = listaPlatos(); },
     'quitar-ing'(b) { delete ed.ing[b.dataset.v]; pintarEd(); }, 'poner-ing'(b) { const k = b.dataset.v, u = unidad(k)[0]; ed.ing[k] = u > 1 && !Casa.esLegumbre(k) ? u : (Casa.RAC[k] ? Math.min(150, Casa.RAC[k][1]) : 50); $('#f-ing').value = ''; $('#ring').innerHTML = ''; pintarEd(); const i = $('#g-' + k); i.focus(); i.select(); },
+    'cafe-menu'(b) { const l = 'menu/' + P.lunes(P.hoy()), v = Object.assign({}, Datos.get(l)), k = b.dataset.v + '-sincafe'; if (v[k]) delete v[k]; else v[k] = 'si'; Datos.set(l, v); pintar(); avisar(v[k] ? 'Café quitado' : 'Café puesto'); },
     'elegir-menu': (b) => elegirMenu(b.dataset.v), 'poner-menu'(b) { const l = 'menu/' + P.lunes(P.hoy()); Datos.set(l, Object.assign({}, Datos.get(l), { [b.dataset.v]: b.dataset.r })); dlg.close(); pintar(); avisar('Menú cambiado'); },
     borrar: D.borrar, importar, cerrar: () => dlg.close(),
     animo(b) { const k = 'animo/' + P.hoy(); Datos.set(k, { n: +b.dataset.v }); pintar(); },
@@ -553,7 +564,7 @@
     nada() { const b = $('#res button'); if (b && apunte.filas.length && $('#f-buscar').value.trim()) b.click(); },
     cantidad(f) {
       const m = apunte.ms && apunte.ms[f.u ? +f.u.value : 0], c = f.toma.value; apunte.c = c;
-      guardarApunte(limpiar(m ? Object.assign({}, m, { c, n: apunte.n, q: Number(f.q.value) }) : { c, n: f.n.value.trim(), q: 1, u: 'ración', kb: f.k && f.k.value !== '' ? Number(f.k.value) : null }), apunte.id);
+      const guardar = () => guardarApunte(limpiar(m ? Object.assign({}, m, { c, n: apunte.n, q: Number(f.q.value) }) : { c, n: f.n.value.trim(), q: 1, u: 'ración', kb: f.k && f.k.value !== '' ? Number(f.k.value) : null }), apunte.id); if (apunte.id) guardar(); else conCafe(c, guardar);
       apunte.txt = ''; pintar(); volver(); avisar(apunte.id ? 'Guardado' : 'Apuntado');
     },
     propio(f) {

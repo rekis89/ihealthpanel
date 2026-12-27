@@ -77,3 +77,12 @@ dialog.sesion.pausa { background: #0d1433; } dialog.sesion button:not(.fuerte) {
   .dos { grid-template-columns: 1fr 1fr; align-items: start; } .hoja { padding: 1.5rem; } .pista { padding: 2rem 2rem 0; } .calles { margin: .8rem -2rem 0; } .calle { padding-inline: 2rem; } #aviso { bottom: 2rem; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Dibujos de ejercicios */
+.fig { display: block; width: 100%; height: auto; } .fig path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.fig .c { stroke: var(--tinta); stroke-width: 5.5; } .fig .l { stroke: var(--suave); stroke-width: 5; opacity: .6; } .fig .t { stroke: var(--tinta); stroke-width: 9; } .fig .f { stroke-width: 5; fill: var(--tinta); } .fig .k { fill: var(--tinta); }
+.fig .o { stroke: var(--acento); fill: none; } .fig .o path, .fig .o circle { stroke-width: 2.5; fill: none; } .fig .o .s { stroke: var(--raya); }
+.vinetas { display: flex; gap: .6rem; } .vinetas figure { margin: 0; flex: 1; max-width: 12rem; background: var(--fondo); border-radius: 10px; padding: .5rem; } .vinetas figcaption { text-align: center; font-size: .8rem; color: var(--suave); }
+.ejer { display: grid; gap: .6rem; } @media (min-width: 760px) { .ejer { grid-template-columns: 22rem 1fr; gap: 1.5rem; align-items: center; } }
+.sesion .fig { max-height: 34dvh; } .sesion .fig .c, .sesion .fig .t { stroke: #fff; } .sesion .fig .k, .sesion .fig .f { fill: #fff; } .sesion .fig .l { stroke: #fff; opacity: .5; } .sesion .fig .o { stroke: var(--dorsal); } .sesion .fig .o .s { stroke: #ffffff66; }
+.sesion .vinetas figure { background: none; } .sesion .vinetas figcaption { color: #fff; } .sesion a { color: #fff; } .sesion .reloj { font-size: clamp(4.5rem, 22vw, 8rem); }

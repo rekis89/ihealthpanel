@@ -1,5 +1,5 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><title>Pruebas de iHealthPanel</title><body><pre id="o"></pre>
-<script src="js/plan.js"></script><script src="js/recetas.js"></script><script src="js/ejercicios.js"></script><script>
+<script src="js/plan.js"></script><script src="js/recetas.js"></script><script src="js/ejercicios.js"></script><script src="js/dibujos.js"></script><script>
 const o=[];let mal=0;const ok=(n,c,x)=>{if(!c)mal++;o.push((c?'ok    ':'FALLA ')+n+(x!==undefined?'  '+x:''));};
 const b={nacimiento:new Date().getFullYear()-40,sexo:'h',altura:178,actividad:'sed',meta:80,fechaMeta:'2027-12-01',salud:{}},d='2027-01-01';
 ok('Mifflin 95 kg',Plan.basal(b,95)===950+1112.5-200+5);
@@ -18,5 +18,8 @@ const Z=Object.keys(Entreno.ZONAS);let malo=0,corto=[];for(let m=0;m<256;m++)for
 for(const q of s.pasos)if(q.e){if(q.e.impacto)malo++;for(const z in dol)if((q.e.carga[z]||0)>=(v===2?1:2))malo++;}if(s.principal.length<3)corto.push(m+'/'+v+'='+s.principal.length);}
 ok('1536 combinaciones de dolores: ningún ejercicio prohibido',!malo,malo);ok('siempre quedan 3 ejercicios o más',!corto.length,corto.slice(0,4).join());
 for(const mi of [15,25,35,45]){const s=Entreno.sesion({equipo:[],nivel:2,minutos:mi},27,'k');ok('duración '+mi,Math.abs(s.min-mi)<=4,s.min+' min');}
+ok('cada ejercicio tiene dibujo',Entreno.E.every(e=>Dibujos.D[e.id])&&Object.keys(Dibujos.D).length===Entreno.E.length,Object.keys(Dibujos.D).length);
+const fuera=[];for(const e of Entreno.E)Dibujos.D[e.id].slice(0,2).forEach((q,i)=>{if(!q)return;const cielo=Dibujos.ALTOS.includes(e.id)?-16:0,j=Dibujos.armar(q,Dibujos.D[e.id][3]),ps=[...j.a,...j.b,...j.m,...j.n,j.hom,j.cad];if([...ps,j.cab].flat().some(isNaN)||ps.some(p=>p[0]<3||p[0]>117||p[1]<cielo+2||p[1]>93)||j.cab[1]<cielo+5.5||j.cab[1]>89||j.cab[0]<7||j.cab[0]>113)fuera.push(e.id+i);});
+ok('ningún dibujo se sale del marco ni atraviesa el suelo',!fuera.length,fuera.join());
 document.title=mal?mal+' fallos':'Todo bien';document.getElementById('o').textContent=o.join('\n')+'\n\n'+document.title;
 </script></body></html>

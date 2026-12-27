@@ -106,6 +106,7 @@
   }
 
   /* ---------- pantallas ---------- */
+  const verVideo = (e, a) => `<a href="${Dibujos.video(e)}" target="_blank" rel="noopener noreferrer"${a ? ` data-a="${a}"` : ''} aria-label="Ver vídeo de ${e.nombre} en YouTube">Ver vídeo</a>`;
   const V = {};
   V.bienvenida = () => `<section class="pista" style="padding-bottom:2rem"><h1>Pierde peso a buen ritmo, sin castigarte</h1><p>Pon una fecha. iHealthPanel calcula si es realista y te prepara menús, rutinas en casa y apoyo para los días difíciles. Gratis y sin registro.</p>
       <div class="fila"><button class="fuerte" data-a="empezar">Crear mi plan</button>${acceso ? '<button data-a="entrar">Entrar con mi contraseña</button>' : ''}</div></section>
@@ -124,7 +125,7 @@
       <div class="calles">${conMeta ? calle('Peso', kg(c.actual), 100 * (p.pesoInicial - c.actual) / Math.max(0.1, p.pesoInicial - p.meta), `Salida ${kg(p.pesoInicial)}`, `Meta ${kg(p.meta)}`) : ''}
       ${conMeta ? calle('Calendario', faltan > 0 ? `Quedan ${faltan} días` : 'Fecha cumplida', 100 * van / Math.max(1, total), fecha(p.fechaInicio), fecha(p.fechaMeta)) : ''}
       ${calle('Constancia', `${c.activos} de 28 días`, 100 * c.activos / 28, 'En 4 semanas', 'Un día flojo no resta')}</div></section>
-      <div class="dos"><section class="hoja"><h2>Entreno</h2>${c.bloqueo ? `<p>${c.bloqueo}</p>` : c.entrenadoHoy ? `<p>Hecho: ${Datos.get('entreno/' + c.hoy).min} minutos.</p>` : `<p>${c.tocaEntreno ? `Hoy toca sesión de ${p.minutos} minutos, adaptada a lo que tienes en casa.` : 'Hoy es día de recuperación. Si te apetece, puedes entrenar igual.'}</p><div class="fila"><button class="${c.tocaEntreno ? 'fuerte' : ''}" data-a="iniciar">Empezar entreno</button><a class="boton enlace" href="#entrenar">Ver ejercicios</a></div>`}</section>
+      <div class="dos"><section class="hoja"><h2>Entreno</h2>${c.bloqueo ? `<p>${c.bloqueo}</p>` : c.entrenadoHoy ? `<p>Hecho: ${Datos.get('entreno/' + c.hoy).min} minutos.</p>` : `<p>${c.tocaEntreno ? `Hoy toca sesión de ${p.minutos} minutos, adaptada a lo que tienes en casa.` : 'Hoy es día de recuperación. Si te apetece, puedes entrenar igual.'}</p><div class="fila"><button class="${c.tocaEntreno ? 'fuerte' : ''}" data-a="iniciar">Empezar entreno</button><a class="boton enlace" href="#entrenar">Ver ejercicios</a></div><div><button class="enlace" data-a="nike">He entrenado con Nike</button></div>`}</section>
       ${c.numeros ? `<section class="hoja"><h2>Peso de hoy</h2><form class="pesaje" data-f="peso"><input name="kg" type="number" inputmode="decimal" step="0.1" min="30" max="300" required aria-label="Peso en kilos" value="${hoyPeso || ''}" placeholder="${nf(c.actual, 1)}"><button>${hoyPeso ? 'Corregir' : 'Guardar'}</button></form><p class="peq suave">Mejor por la mañana y en ayunas. Con una o dos veces por semana basta.</p></section>` : ''}</div>
       <div class="dos"><section class="hoja"><div class="fila sep"><h2>Comidas de hoy</h2><a href="#comer">Ver menú</a></div>${c.numeros ? `<p><span class="num" style="font-size:1.9rem">${nf(c.kcal)}</span> kcal orientativas${c.prot ? ` y unos ${c.prot} g de proteína` : ''}</p>` : ''}
       <ul class="lista">${comidas.map((x) => `<li><span class="peq suave">${x.nombre}</span><br>${x.receta ? esc(x.receta.nombre) : 'Sin receta para tus filtros'}</li>`).join('')}</ul></section>
@@ -186,7 +187,8 @@
     const s = Entreno.sesion(c.p, c.plan.imc, claveSesion(c)), ex = Entreno.excluidos(c.p, c.plan.imc), dol = ex.filter((x) => x.m.tipo === 'dolor' || x.m.tipo === 'vetado'), otros = ex.filter((x) => !dol.includes(x));
     const li = (a) => `<ul class="lista">${a.map((x) => `<li>${x.e.nombre}: <span class="suave">${x.m.txt}</span>${x.m.tipo === 'vetado' ? ` <button class="enlace" data-a="desvetar" data-v="${x.e.id}">Recuperar</button>` : ''}</li>`).join('')}</ul>`;
     return `<section class="pista" style="padding-bottom:1.5rem"><h1>${s.min} minutos, ${s.principal.length} ejercicios</h1><p>${s.vueltas} vueltas: ${s.on} segundos de trabajo y ${s.off} de descanso. Las dos rutinas se repiten cuatro semanas para que notes el progreso.</p><div class="fila"><button class="fuerte" data-a="iniciar">Empezar</button><button data-a="otra">Proponme otra</button></div></section>
-      <section class="hoja"><h2>La sesión</h2><p class="suave">Antes, movilidad: ${s.movilidad.map((e) => e.nombre.toLowerCase()).join(', ')}.</p><ul class="lista">${s.principal.map((e) => `<li><h3>${e.nombre}</h3><p>${e.como}</p><button class="enlace" data-a="vetar" data-v="${e.id}">No me va bien, quítalo</button></li>`).join('')}</ul></section>
+      <section class="hoja"><h2>La sesión</h2><p class="suave">Antes, movilidad: ${s.movilidad.map((e) => e.nombre.toLowerCase()).join(', ')}. «Ver vídeo» abre una búsqueda en YouTube.</p><ul class="lista">${s.principal.map((e) => `<li class="ejer">${Dibujos.vinetas(e)}<div><h3>${e.nombre}</h3><p>${e.como}</p><div class="fila" style="column-gap:1.4rem">${verVideo(e)}<button class="enlace" data-a="vetar" data-v="${e.id}">No me va bien, quítalo</button></div></div></li>`).join('')}</ul></section>
+      <section class="hoja"><h2>¿Hoy prefieres Nike Training Club?</h2><p>Entrena con su app y apúntalo aquí: cuenta igual para tu constancia y tus logros.${dol.length ? ' Nike no conoce tus dolores, así que sáltate lo que cargue esas zonas.' : ''}</p><div class="fila"><button data-a="nike">He entrenado con Nike</button><a href="https://www.nike.com/es/ntc-app" target="_blank" rel="noopener noreferrer">Ir a la app de Nike</a></div></section>
       <section class="hoja"><h2>Fuera de tu rutina</h2><p>${dol.length ? `He quitado ${dol.length} ejercicios por tus dolores o porque lo has pedido.` : 'No has marcado dolores, así que no he quitado ninguno por ese motivo.'}</p>${dol.length ? `<details><summary>Ver cuáles y por qué</summary>${li(dol)}</details>` : ''}<details><summary>Otros ${otros.length} que podrás desbloquear</summary>${li(otros)}</details><div><button data-a="ajustes">Cambiar dolores o material</button></div></section>`;
   };
 
@@ -231,6 +233,8 @@
     entrar: () => abrir(`<form data-f="entrar"><h2>Entrar</h2>${campo('clave', 'Tu contraseña de iHealthPanel', '', 'type="password" required autocomplete="current-password"')}<p class="error" role="alert"></p><div class="fila"><button class="fuerte">Entrar</button>${CERRAR}</div></form>`),
     borrar: () => abrir(`<div class="cuerpo"><h2>¿Borrar todo de este navegador?</h2><p>${Nube.cfg ? 'Podrás recuperarlo desde GitHub con tu contraseña.' : 'No hay copia en GitHub. Si no has descargado una, no se podrá recuperar.'}</p><div class="fila"><button class="peligro" data-a="borrar-si">Borrar</button>${CERRAR}</div></div>`),
   };
+  const PREGUNTAS = () => `${selec('sens', '¿Qué tal el esfuerzo?', 2, [[1, 'Fácil'], [2, 'Justo'], [3, 'Muy duro']])}${selec('dolor', '¿Te ha dolido algo?', '', [['', 'No'], ...Object.entries(Entreno.ZONAS)])}<p class="peq suave">Si marcas una zona, tus próximas rutinas de aquí la tendrán en cuenta.</p>`;
+  D.nike = () => abrir(`<form data-f="fin"><h2>Entreno con Nike</h2><input type="hidden" name="con" value="nike">${campo('min', '¿Cuántos minutos?', '', 'type="number" inputmode="numeric" min="1" max="240" required')}${PREGUNTAS()}<div class="fila"><button class="fuerte">Guardar entreno</button>${CERRAR}</div></form>`);
   let G = null;
   function guia(id) { G = { g: Coach.GUIAS.find((x) => x.id === id), i: 0 }; pasoGuia(); }
   function pasoGuia() {
@@ -255,8 +259,8 @@
   function avanzar() {
     if (S.i >= 0) S.hecho += S.pasos[S.i].seg - Math.max(0, S.resta);
     S.i++; if (S.i >= S.pasos.length) return fin();
-    const x = S.pasos[S.i], sig = S.pasos.slice(S.i + 1).find((q) => q.e); S.resta = x.seg; S.hasta = Date.now() + x.seg * 1000; pitido(x.trabajo ? 880 : 520);
-    abrir(`<div class="cuerpo"><div><div class="avance"><i style="width:${100 * S.i / S.pasos.length}%"></i></div><p style="margin-top:1rem">${x.tipo}</p></div><div><h2>${x.e ? x.e.nombre : sig ? 'Ahora viene: ' + sig.e.nombre : 'Descansa'}</h2><p style="margin-top:.6rem">${(x.e || (sig && sig.e) || { como: '' }).como}</p></div><div class="reloj" id="reloj">${x.seg}</div>
+    const x = S.pasos[S.i], sig = S.pasos.slice(S.i + 1).find((q) => q.e); const v = x.e || (sig && sig.e), quieto = matchMedia('(prefers-reduced-motion: reduce)').matches; S.resta = x.seg; S.hasta = Date.now() + x.seg * 1000; pitido(x.trabajo ? 880 : 520);
+    abrir(`<div class="cuerpo"><div><div class="avance"><i style="width:${100 * S.i / S.pasos.length}%"></i></div><p style="margin-top:1rem">${x.tipo}</p></div><div><h2>${x.e ? x.e.nombre : sig ? 'Ahora viene: ' + sig.e.nombre : 'Descansa'}</h2><p style="margin-top:.6rem">${(x.e || (sig && sig.e) || { como: '' }).como}</p>${v ? `<p style="margin-top:.4rem">${verVideo(v, 'video')}</p>` : ''}</div>${v ? (quieto ? Dibujos.vinetas(v) : Dibujos.animado(v)) : ''}<div class="reloj" id="reloj">${x.seg}</div>
       <div><p class="peq" style="margin-bottom:.8rem">Si algo te duele, para. Notar esfuerzo está bien; notar dolor, no.</p><div class="fila"><button class="fuerte" data-a="pausa">${S.pausa ? 'Seguir' : 'Pausa'}</button><button data-a="saltar">Saltar</button><button data-a="fin">Terminar</button></div></div></div>`, 'sesion' + (S.pausa ? ' pausa' : ''));
   }
   function tic() {
@@ -270,7 +274,7 @@
     if (S.i < S.pasos.length) S.hecho += S.pasos[S.i].seg - Math.max(0, S.resta);
     const min = Math.max(1, Math.round(S.hecho / 60)), corta = S.hecho < 60; parar();
     if (corta) { dlg.close(); return; }
-    abrir(`<form data-f="fin"><h2>${min} ${min === 1 ? 'minuto' : 'minutos'} hechos</h2><input type="hidden" name="min" value="${min}">${selec('sens', '¿Qué tal el esfuerzo?', 2, [[1, 'Fácil'], [2, 'Justo'], [3, 'Muy duro']])}${selec('dolor', '¿Te ha dolido algo?', '', [['', 'No'], ...Object.entries(Entreno.ZONAS)])}<p class="peq suave">Si marcas una zona, la próxima rutina la evitará.</p><button class="fuerte">Guardar entreno</button></form>`);
+    abrir(`<form data-f="fin"><h2>${min} ${min === 1 ? 'minuto' : 'minutos'} hechos</h2><input type="hidden" name="min" value="${min}">${PREGUNTAS()}<button class="fuerte">Guardar entreno</button></form>`);
   }
 
   /* ---------- acciones ---------- */
@@ -285,13 +289,13 @@
     empezar() { borrador = {}; paso = 0; pintar(true); }, atras() { if (paso) paso--; else borrador = null; pintar(true); },
     'usar-fecha'(b) { $('[name=fechaMeta]').value = b.dataset.v; previo(); }, 'usar-meta'(b) { $('[name=meta]').value = b.dataset.v; previo(); },
     'mover-fecha'(b) { cambiarPerfil({ fechaMeta: b.dataset.v }); pintar(); avisar('Fecha cambiada'); },
-    ajustes() { location.hash = 'ajustes'; }, nube: D.nube, entrar: D.entrar, borrar: D.borrar, importar, cerrar: () => dlg.close(),
+    ajustes() { location.hash = 'ajustes'; }, nube: D.nube, entrar: D.entrar, nike: () => D.nike(), borrar: D.borrar, importar, cerrar: () => dlg.close(),
     animo(b) { const k = 'animo/' + P.hoy(); Datos.set(k, { n: +b.dataset.v }); pintar(); },
     dia(b) { diaMenu = +b.dataset.v; pintar(); },
     cambiar(b) { const l = P.lunes(P.hoy()), t = b.dataset.v.slice(2), xs = Comida.aptas(perfil(), t), i = xs.findIndex((r) => r.id === b.dataset.r); Datos.set('menu/' + l, Object.assign({}, Datos.get('menu/' + l), { [b.dataset.v]: xs[(i + 1) % xs.length].id })); pintar(); },
     vetar(b) { cambiarPerfil({ vetados: [...new Set([...(perfil().vetados || []), b.dataset.v])] }); pintar(); avisar('Quitado de tus rutinas'); },
     desvetar(b) { cambiarPerfil({ vetados: (perfil().vetados || []).filter((x) => x !== b.dataset.v) }); pintar(); },
-    otra() { variante++; pintar(true); }, iniciar, pausa, saltar: () => avanzar(), fin,
+    otra() { variante++; pintar(true); }, iniciar, pausa, saltar: () => avanzar(), fin, video() { if (S && !S.pausa) pausa(); },
     guia: (b) => guia(b.dataset.v),
     crono(b) { const h = Date.now() + b.dataset.v * 1000; b.hidden = true; G.t = setInterval(() => { const s = Math.max(0, Math.ceil((h - Date.now()) / 1000)), e = $('#crono'); if (!e || !dlg.open) return clearInterval(G.t); e.textContent = s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'Hecho'; if (!s) clearInterval(G.t); }, 250); },
     'borrar-peso'(b) { Datos.set('peso/' + b.dataset.v, null); pintar(); avisar('Pesaje borrado'); },
@@ -313,7 +317,7 @@
     peso(f) { Datos.set('peso/' + P.hoy(), Number(f.kg.value)); pintar(); avisar('Peso guardado'); },
     si(f) { Datos.set('sientonces', { si: f.si.value.trim(), entonces: f.entonces.value.trim() }); avisar('Guardado'); },
     fin(f) {
-      const z = f.dolor.value, k = 'entreno/' + P.hoy(), ya = Datos.get(k); Datos.set(k, { min: +f.min.value + (ya ? ya.min : 0), sens: +f.sens.value, dolor: z || undefined });
+      const z = f.dolor.value, k = 'entreno/' + P.hoy(), ya = Datos.get(k); Datos.set(k, { min: +f.min.value + (ya ? ya.min : 0), sens: +f.sens.value, dolor: z || undefined, con: f.con ? f.con.value : (ya && ya.con) || undefined });
       if (z) { const d = Object.assign({}, perfil().dolores); d[z] = Math.min(2, (d[z] || 0) + 1); cambiarPerfil({ dolores: d }); }
       dlg.close(); pintar(true); avisar(z ? `Guardado. Cuidaremos esa zona: ${Entreno.ZONAS[z].toLowerCase()}.` : 'Entreno guardado');
     },

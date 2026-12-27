@@ -227,7 +227,9 @@ mbatun|Biscotes con atún|m|.|biscotes 40 atun 56`.split('\n').map((l) => { cons
   function plato(tipo, nombre, id, n, ing, con, extra) {
     const t = nutri(ing), c = nutri(con || {}); return Object.assign({ tipo, nombre, id, n, ing, con: con || {}, solo: t, kcal: t.k + c.k, prot: t.p + c.p, hid: t.h + c.h, grasa: t.f + c.f }, extra);
   }
-  function montar(tipo, nombre, x, fruta, p) { const a = ajustar(x.ing, tipo, x.b === 'x', fruta, p); return plato(tipo, nombre, x.id, x.n, a.ing, a.con, { rac: a.rac, sobra: a.sobra, porConfirmar: !x.ok && x.b !== '.' }); }
+  /** Saltarse una comida. Solo entra en el menú si la persona la elige. */
+  const NADA = { id: '-', n: 'Nada', b: '.', t: 'admcsn', ing: {} };
+  function montar(tipo, nombre, x, fruta, p) { if (x === NADA) return plato(tipo, nombre, x.id, x.n, {}, {}, { rac: raciones({}), sobra: {} }); const a = ajustar(x.ing, tipo, x.b === 'x', fruta, p); return plato(tipo, nombre, x.id, x.n, a.ing, a.con, { rac: a.rac, sobra: a.sobra, porConfirmar: !x.ok && x.b !== '.' }); }
 
   /** Menú de 7 días. No repite plato en comidas y cenas, alterna tipos y deja los caprichos para la noche del viernes y del sábado. */
   function semana(p, lunes, cambios, lista) {
@@ -235,6 +237,7 @@ mbatun|Biscotes con atún|m|.|biscotes 40 atun 56`.split('\n').map((l) => { cons
     // En desayunos y tentempiés van primero los que ha añadido la persona
     for (const [t] of TOMAS) col[t] = Comida.barajar(para(p, lista, t), lunes + t).sort((a, b) => (t === 'comida' || t === 'cena' ? 0 : (a.b === '.' ? 1 : 0) - (b.b === '.' ? 1 : 0)));
     const elegir = (tipo, d, otro) => {
+      if (cambios[`${d}-${tipo}`] === NADA.id) return NADA;
       const fijo = lista.find((x) => x.id === cambios[`${d}-${tipo}`] && !x.no && Object.keys(x.ing).length); if (fijo) return fijo;
       const c = col[tipo]; if (tipo === 'media' || tipo === 'alba') return c.find((x) => x.id === 'cafe') || c[d % c.length]; if (tipo === 'snack') return c.find((x) => x.id === 'batidop') || c[d % c.length]; if (tipo !== 'comida' && tipo !== 'cena') return c[d % c.length];
       const fiesta = tipo === 'cena' && (d === 4 || d === 5), libre = (x) => !usados.has(x.id), dis = (x) => (x.b === 'x') === fiesta;
@@ -279,5 +282,5 @@ mbatun|Biscotes con atún|m|.|biscotes 40 atun 56`.split('\n').map((l) => { cons
   /** No se usa si no conviene un déficit o la proteína la fija un médico. */
   const activa = (p, motivo) => p.raciones !== false && !motivo && !(p.salud || {}).rinon && !(p.salud || {}).tca && Math.min(...['comida', 'cena'].map((t) => para(p, BASE, t).length)) >= 5;
 
-  root.Casa = { fijar, LEGUMBRE, esLegumbre, BASE, RAC, DIETA, LETRA, TOMAS, GRUPOS, DIA, MEDIA, sumaToma, nutri, raciones, ajustar, platos, para, montar, semana, activa };
+  root.Casa = { fijar, NADA, LEGUMBRE, esLegumbre, BASE, RAC, DIETA, LETRA, TOMAS, GRUPOS, DIA, MEDIA, sumaToma, nutri, raciones, ajustar, platos, para, montar, semana, activa };
 })(window);

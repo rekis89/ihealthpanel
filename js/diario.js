@@ -214,5 +214,13 @@ Batido de proteínas con agua|40|8|300|vaso|0.3`.split('\n').map((l) => { const 
     const ok = dias.filter((es) => new Set(es.map((e) => e.c)).size >= 3 && !es.some((e) => e.kb == null));
     return ok.length ? { n: ok.length, k: ok.reduce((a, es) => a + total(es).k, 0) / ok.length } : null;
   }
-  root.Diario = { TODO, ideas, buscar, medidas, completar, kcal, total, habituales, media, llano };
+  /** Dibujo de un alimento por las palabras de su nombre; gana la primera regla que encaje. */
+  const EMO = [['ensalada|lechuga|bol de quinoa', '🥗'], ['curry', '🍛'], ['taco|fajita|burrito|tortillas', '🌮'], ['kebab', '🥙'], ['pizza', '🍕'], ['hamburguesa', '🍔'], ['sushi', '🍣'], ['bocadillo|sandwich', '🥪'], ['tostada|pan|barrita de pan', '🍞'], ['salchichas?', '🌭'],
+    ['tortilla|huevo|revuelto', '🍳'], ['arroz con leche|flan|natillas', '🍮'], ['paella|fideua', '🥘'], ['arroz', '🍚'], ['pasta|macarrones|lasana|carbonara', '🍝'], ['lentejas|garbanzos|alubias|cocido|fabada|albondigas|guiso', '🍲'], ['crema de cacao|chocolate con leche|chocolate negro', '🍫'], ['gachas|avena|cereales|granola|muesli|quinoa', '🥣'], ['crema|sopa|salmorejo|gazpacho|pure', '🥣'],
+    ['cafe', '☕'], ['te|infusion', '🍵'], ['cerveza', '🍺'], ['vino', '🍷'], ['copa', '🍹'], ['refresco|batido de proteinas', '🥤'], ['zumo', '🧃'], ['leche|bebida|cacao|kefir', '🥛'], ['yogur|queso batido|batido', '🥛'], ['queso|mozzarella|feta', '🧀'], ['mantequilla', '🧈'], ['miel', '🍯'], ['aceitunas|aceite', '🫒'], ['cacahuete|cacahuetes|nueces|almendras|pipas', '🥜'],
+    ['cruasan|napolitana', '🥐'], ['magdalena', '🧁'], ['galletas|polvoron', '🍪'], ['churros', '🥨'], ['tarta|turron', '🍰'], ['helado', '🍨'], ['palomitas', '🍿'], ['patatas de bolsa|patatas fritas|bravas', '🍟'], ['salmon|merluza|bacalao|atun|sardinas|boquerones|pescado', '🐟'], ['gambas', '🍤'], ['calamares', '🦑'],
+    ['pollo|alitas|nuggets|pavo|muslo', '🍗'], ['jamon|chorizo|salchichon|lomo|bacon', '🥓'], ['ternera|filete|carne', '🥩'], ['tofu', '🍢'], ['empanada|croquetas', '🥟'], ['boniato', '🍠'], ['patata|patatas|ensaladilla', '🥔'], ['aguacate', '🥑'], ['berenjena|pisto', '🍆'], ['zanahoria|hummus', '🥕'], ['verdura|brocoli|judias', '🥦'], ['tomate|ketchup', '🍅'],
+    ['platano', '🍌'], ['manzana', '🍎'], ['naranja|mandarina', '🍊'], ['pera', '🍐'], ['kiwi', '🥝'], ['uvas', '🍇'], ['melon', '🍈'], ['sandia', '🍉'], ['fresas', '🍓'], ['frutos rojos', '🫐'], ['pina', '🍍'], ['melocoton', '🍑'], ['datiles', '🌴'], ['mermelada', '🍓'], ['azucar', '🧂'], ['mayonesa', '🥚'], ['barrita', '🍫']].map(([r, e]) => [new RegExp(`\\b(${r})\\b`), e]);
+  const emoji = (n) => { const x = llano(n), m = EMO.find(([r]) => r.test(x)); return m ? m[1] : '🍽️'; };
+  root.Diario = { emoji, TODO, ideas, buscar, medidas, completar, kcal, total, habituales, media, llano };
 })(window);

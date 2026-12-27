@@ -14,6 +14,9 @@ Leche semidesnatada|46|3.3|200|vaso|1.6
 Leche desnatada|35|3.4|200|vaso|0.2
 Bebida de avena|45|1|200|vaso|1.3
 Bebida de soja|38|3.3|200|vaso|1.8
+Proteína en polvo|385|77|30|cacito|6
+Bebida de almendra 0 %|16|0.53|150|vaso|1.47
+Bebida de soja vainilla 0 %|32|3|100|chorro|1.5
 Zumo de naranja|45|0.7|200|vaso|0.1
 Refresco azucarado|42|0|330|lata|0
 Refresco sin azúcar|1|0|330|lata|0
@@ -172,6 +175,7 @@ Batido de proteínas con agua|40|8|300|vaso|0.3`.split('\n').map((l) => { const 
   const POR = new Map(TODO.map((x) => [x.b, x]));
   /** Lo que suele tomarse en cada comida, para quien aún no ha apuntado nada. */
   const IDEAS = {
+    alba: ['Café con leche', 'Bebida de almendra 0 %', 'Bebida de soja vainilla 0 %', 'Plátano'],
     media: ['Manzana', 'Plátano', 'Pan integral', 'Pavo en lonchas', 'Atún en lata al natural', 'Café con leche', 'Yogur natural'],
     desayuno: ['Café con leche', 'Tostada con tomate y aceite', 'Yogur natural', 'Copos de avena', 'Huevo cocido', 'Plátano', 'Zumo de naranja'],
     comida: ['Ensalada mixta aliñada', 'Lentejas estofadas', 'Pechuga de pollo a la plancha', 'Pasta cocida', 'Arroz blanco cocido', 'Barrita de pan', 'Manzana'],
@@ -219,7 +223,7 @@ Batido de proteínas con agua|40|8|300|vaso|0.3`.split('\n').map((l) => { const 
   /** Dibujo de un alimento por las palabras de su nombre; gana la primera regla que encaje. */
   const EMO = [['pulpo', '🐙'], ['costillas|conejo', '🍖'], ['muslitos|contramuslos?', '🍗'], ['estofado', '🍲'], ['bocata', '🥪'], ['paninis?', '🍕'], ['pimientos rellenos', '🫑'], ['ensalada|lechuga|bol de quinoa', '🥗'], ['curry', '🍛'], ['taco|fajita|burrito|tortillas', '🌮'], ['kebab', '🥙'], ['pizza', '🍕'], ['hamburguesa', '🍔'], ['sushi', '🍣'], ['bocadillo|sandwich', '🥪'], ['tostada|pan|barrita de pan', '🍞'], ['salchichas?', '🌭'],
     ['tortilla|huevos?|revuelto', '🍳'], ['arroz con leche|flan|natillas', '🍮'], ['paella|fideua', '🥘'], ['arroz', '🍚'], ['pasta|macarrones|lasana|carbonara', '🍝'], ['lentejas|garbanzos|alubias|cocido|fabada|albondigas|guiso', '🍲'], ['crema de cacao|chocolate con leche|chocolate negro', '🍫'], ['gachas|avena|cereales|granola|muesli|quinoa', '🥣'], ['crema|sopa|salmorejo|gazpacho|pure', '🥣'],
-    ['cafe', '☕'], ['te|infusion', '🍵'], ['cerveza', '🍺'], ['vino', '🍷'], ['copa', '🍹'], ['refresco|batido de proteinas', '🥤'], ['zumo', '🧃'], ['leche|bebida|cacao|kefir', '🥛'], ['yogur|queso batido|batido', '🥛'], ['queso|mozzarella|feta', '🧀'], ['mantequilla', '🧈'], ['miel', '🍯'], ['aceitunas|aceite', '🫒'], ['cacahuete|cacahuetes|nueces|almendras|pipas', '🥜'],
+    ['cafe', '☕'], ['te|infusion', '🍵'], ['cerveza', '🍺'], ['vino', '🍷'], ['copa', '🍹'], ['refresco|batido de proteinas|proteina en polvo', '🥤'], ['zumo', '🧃'], ['leche|bebida|cacao|kefir', '🥛'], ['yogur|queso batido|batido', '🥛'], ['queso|mozzarella|feta', '🧀'], ['mantequilla', '🧈'], ['miel', '🍯'], ['aceitunas|aceite', '🫒'], ['cacahuete|cacahuetes|nueces|almendras|pipas', '🥜'],
     ['cruasan|napolitana', '🥐'], ['magdalena', '🧁'], ['galletas|polvoron', '🍪'], ['churros', '🥨'], ['tarta|turron', '🍰'], ['helado', '🍨'], ['palomitas', '🍿'], ['patatas de bolsa|patatas fritas|bravas', '🍟'], ['salmon|merluza|bacalao|atun|sardinas|boquerones|pescado', '🐟'], ['gambas', '🍤'], ['calamares', '🦑'],
     ['pollo|alitas|nuggets|pavo|muslo', '🍗'], ['jamon|chorizo|salchichon|lomo|bacon', '🥓'], ['ternera|filete|carne', '🥩'], ['tofu', '🍢'], ['empanada|croquetas', '🥟'], ['boniato', '🍠'], ['patata|patatas|ensaladilla', '🥔'], ['aguacate', '🥑'], ['berenjenas?|pisto', '🍆'], ['zanahoria|hummus', '🥕'], ['verdura|brocoli|judias', '🥦'], ['tomate|ketchup', '🍅'],
     ['platano', '🍌'], ['manzana', '🍎'], ['naranja|mandarina', '🍊'], ['pera', '🍐'], ['kiwi', '🥝'], ['uvas', '🍇'], ['melon', '🍈'], ['sandia', '🍉'], ['fresas', '🍓'], ['frutos rojos', '🫐'], ['pina', '🍍'], ['melocoton', '🍑'], ['datiles', '🌴'], ['mermelada', '🍓'], ['azucar', '🧂'], ['mayonesa', '🥚'], ['barrita', '🍫'], ['dorada|lubina|gallos?|bonito', '🐟'], ['mejillones', '🦪'], ['mango', '🥭'], ['arandanos', '🫐'], ['setas|champinones', '🍄'], ['ajo', '🧄'], ['cebolla|puerro', '🧅'], ['pimientos?', '🫑'], ['maiz', '🌽'], ['guisantes', '🫛'], ['pepino|calabacin', '🥒'], ['calabaza', '🎃'], ['espinacas|rucula|coliflor', '🥬'], ['biscotes|harina', '🍞'], ['fideos', '🍜'], ['masa', '🫓'], ['cerdo|morcilla|chistorra', '🥓'], ['semillas', '🥜'], ['soja|barbacoa', '🥫'], ['nata', '🥛']].map(([r, e]) => [new RegExp(`\\b(${r})\\b`), e]);

@@ -44,8 +44,8 @@ main { max-width: 66rem; margin: auto; padding: .4rem 1rem 2rem; display: grid; 
 .pista { background: var(--heroe); color: #fff; border-radius: 30px; padding: 1.5rem 1.35rem; display: grid; gap: .8rem; overflow: hidden; } .pista :focus-visible { outline-color: var(--sol); } .pista a { color: inherit; }
 .ficha { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; font-size: 1.5rem; line-height: 1; flex: none; background: var(--hueco); }
 .chica { width: 40px; height: 40px; border-radius: 13px; font-size: 1.25rem; }
-.media { --c: var(--c-med); --t: var(--t-med); } .desayuno { --c: var(--c-des); --t: var(--t-des); } .comida { --c: var(--c-com); --t: var(--t-com); } .snack { --c: var(--c-sna); --t: var(--t-sna); } .cena { --c: var(--c-cen); --t: var(--t-cen); }
-:is(.desayuno, .media, .comida, .snack, .cena) > .ficha, .ficha:is(.desayuno, .media, .comida, .snack, .cena), .toma .ficha { background: var(--t); }
+.media { --c: var(--c-med); --t: var(--t-med); } :is(.desayuno, .alba) { --c: var(--c-des); --t: var(--t-des); } .comida { --c: var(--c-com); --t: var(--t-com); } .snack { --c: var(--c-sna); --t: var(--t-sna); } .cena { --c: var(--c-cen); --t: var(--t-cen); }
+:is(.desayuno, .alba, .media, .comida, .snack, .cena) > .ficha, .ficha:is(.desayuno, .alba, .media, .comida, .snack, .cena), .toma .ficha { background: var(--t); }
 
 /* Botones */
 button, .boton { font: 600 1rem/1.2 var(--letra); min-height: 46px; padding: .65rem 1.15rem; border-radius: 99px; border: 0; background: var(--hueco); color: var(--tinta); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; transition: transform .12s, background .15s, filter .15s; }

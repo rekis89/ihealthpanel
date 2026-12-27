@@ -215,9 +215,9 @@ Batido de proteínas con agua|40|8|300|vaso|0.3`.split('\n').map((l) => { const 
     es.forEach((e, i) => { const k = llano(e.n), v = m.get(k) || { n: 0 }; v.n += e.c === c ? 3 : 1; v.e = e; v.i = i; m.set(k, v); });
     return [...m.values()].sort((a, b) => b.n - a.n || b.i - a.i).slice(0, max || 6).map((v) => v.e);
   }
-  /** Media de los días con apuntes de al menos tres comidas distintas (los demás están incompletos). */
+  /** Media de los días con apuntes de al menos tres comidas distintas, sin contar los cafés (los demás están incompletos). */
   function media(dias) {
-    const ok = dias.filter((es) => new Set(es.map((e) => e.c)).size >= 3 && !es.some((e) => e.kb == null));
+    const ok = dias.filter((es) => new Set(es.map((e) => e.c).filter((c) => c !== 'alba' && c !== 'media')).size >= 3 && !es.some((e) => e.kb == null));
     return ok.length ? { n: ok.length, k: ok.reduce((a, es) => a + total(es).k, 0) / ok.length } : null;
   }
   /** Dibujo de un alimento por las palabras de su nombre; gana la primera regla que encaje. */

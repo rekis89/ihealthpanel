@@ -204,7 +204,7 @@ mbatun|Biscotes con atún|m|.|biscotes 40 atun 56`.split('\n').map((l) => { cons
     if (falta('F') >= 0.5) suma(con, fruta || 'manzana', RAC[fruta || 'manzana'][1]);
     if (meta.V && r.V < 0.5) suma(con, 'lechuga', 100);
     const rt = Object.assign({}, r); for (const [g, v] of Object.entries(raciones(con))) rt[g] += v;
-    const sobra = {}; for (const g of ['H', 'P', 'G', 'L', 'F']) if (rt[g] - meta[g] - (g === 'L' && tipo === 'desayuno' ? 1 : 0) >= 0.5) sobra[g] = rt[g] - meta[g];
+    const sobra = {}; for (const g of ['H', 'P', 'G', 'L', 'F']) if (rt[g] - meta[g] - ((g === 'L' && tipo === 'desayuno') || (/[GL]/.test(g) && tipo === 'snack' && !o.whey) ? 1 : 0) >= 0.5) sobra[g] = rt[g] - meta[g];
     return { ing: o, con, rac: rt, sobra };
   }
 
@@ -239,7 +239,10 @@ mbatun|Biscotes con atún|m|.|biscotes 40 atun 56`.split('\n').map((l) => { cons
     const elegir = (tipo, d, otro) => {
       if (cambios[`${d}-${tipo}`] === NADA.id) return NADA;
       const fijo = lista.find((x) => x.id === cambios[`${d}-${tipo}`] && !x.no && Object.keys(x.ing).length); if (fijo) return fijo;
-      const c = col[tipo]; if (tipo === 'media' || tipo === 'alba') return c.find((x) => x.id === 'cafe') || c[d % c.length]; if (tipo === 'snack') return c.find((x) => x.id === 'batidop') || c[d % c.length]; if (tipo !== 'comida' && tipo !== 'cena') return c[d % c.length];
+      const c = col[tipo]; if (tipo === 'media' || tipo === 'alba') return c.find((x) => x.id === 'cafe') || c[d % c.length]; 
+      // El batido, los días de entreno (p.diasBatido) o cuando se pide; los demás, lo que haya añadido la persona o fruta
+      if (tipo === 'snack') { const b = c.find((x) => x.id === 'batidop'), r = c.filter((x) => x !== b), m = r.filter((x) => x.b !== '.'); return (b && cambios[`${d}-snack`] !== 'fruta' && (!p.diasBatido || p.diasBatido.includes(d)) && b) || m[d % m.length] || r.find((x) => x.id === 'f' + frutas[(d + 3) % 7]) || r[d % r.length] || b; }
+       if (tipo !== 'comida' && tipo !== 'cena') return c[d % c.length];
       const fiesta = tipo === 'cena' && (d === 4 || d === 5), libre = (x) => !usados.has(x.id), dis = (x) => (x.b === 'x') === fiesta;
       return c.find((x) => libre(x) && dis(x) && x.b !== otro && x.b !== ant[tipo]) || c.find((x) => libre(x) && dis(x)) || c.find((x) => libre(x) && x.b !== 'x') || c[d % c.length];
     };
